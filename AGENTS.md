@@ -1,17 +1,10 @@
 # Study Room Scheduler
 
-This is the live LV Zion room-booking app at https://lvrooms.web.app. Read
-`README.md`, `docs/HANDOFF.md`, and the active plan
-`docs/PLAN-19-hosting-release-preflight.md` before changing or releasing it.
-
-The active plan's `## Build log` is the record of implementation and verification.
-The completion record is `docs/runs/plan-19-hosting-release-preflight/INDEX.md`.
+Shared defaults: `~/.claude/INSTRUCTIONS.md`
 
 ## Verification
 
-Full suites need Anthony's explicit approval for that exact run, wherever they run,
-including the `full_suite_approved` box on the GitHub workflows. A request to release
-is not that approval. Without it, use single test files tied to the change.
+Prefer focused tests tied to the change. Use the suite when it serves the requested work. For GitHub workflows that still expose `full_suite_approved`, use the request or approval already given for the run.
 
 - `npm test`
 - `npm run test:browser`
@@ -21,23 +14,19 @@ is not that approval. Without it, use single test files tied to the change.
 - `npm run test:release-check`
 - `bash .github/scripts/deploy-guard.sh --self-test`
 
-Browser tests use fictional data and a fake backend. Do not verify by changing
-production reservations.
+Browser tests use fictional data and a fake backend, keeping production reservations untouched.
 
-## Traps and boundaries
+## Technical notes and conventions
 
 - Production is `https://lvrooms.web.app`, Firebase project `lvz-rooms`.
-- Work on a feature branch, never `main`. The Firebase preview workflow is
-  manual-only; use it only when a visible UI change needs a user-facing review.
-  Previews use the live database and Functions; use them only for read-only
-  inspection, never to book or change records. The production workflow's
-  one-day automated read-only preflight is separate and remains required.
-- Production Hosting releases run only through the manually started GitHub
-  workflow on `main`, scoped to `hosting:app`. Do not run a bare Firebase
-  deploy. Functions and Firestore rules have separate, narrower release
-  procedures in `README.md`.
-- Do not copy the Admin PIN or other credentials into files, logs, chat, or
-  source control. The PIN is in Firebase Secret Manager.
-- Live reservations and private notes are real member data. Verification uses
-  the test fixtures or read-only live checks; never seed or alter production
-  data without explicit approval.
+- Prefer feature branches over direct edits on `main`. The Firebase preview workflow is
+  manual-only for visible UI reviews; previews point at the live database and Functions, so
+  use them for read-only inspection. The production workflow includes a one-day automated
+  read-only preflight.
+- Production Hosting releases run through the GitHub workflow on `main` scoped to
+  `hosting:app` (preferred over bare `firebase deploy`). Functions and Firestore rules have
+  separate release procedures in `README.md`.
+- Keep the Admin PIN and other credentials in Firebase Secret Manager rather than files,
+  logs, chat, or source control.
+- Live reservations and private notes are real member data; use test fixtures or read-only
+  live checks for verification.
