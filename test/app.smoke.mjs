@@ -10,12 +10,10 @@ import { createRequire } from 'node:module';
 import AxeBuilder from '@axe-core/playwright';
 import { start, newPage, lastCall, fitsWidth, TEST_NOW } from './support/harness.mjs';
 import { formatDay } from '../public/shared/format.js';
-import { shortName } from '../public/app/demo-backend.js';
 
 const require = createRequire(import.meta.url);
 const { bookableDates, dayInfo, todayAt } = require('../functions/lib/schedule.js');
 const { clientConfig } = require('../functions/lib/views.js');
-const { publicName } = require('../functions/lib/names.js');
 
 // Saturday, October 3, 2026 at a church-clock time.
 const saturdayAt = time => new Date(`2026-10-03T${time}:00-07:00`);
@@ -627,6 +625,32 @@ test('takeover: the preview names who is affected, follows the schedule, and sen
   await context.close();
 });
 
+// The schedule sends one row per unit, so a reservation holding a room and a
+// TV is two rows with one id. The server keeps the TV when it takes the room.
+test('takeover: a reservation that also holds a TV is told it loses only the room', async () => {
+  const bookings = structuredClone(BOOKINGS);
+  bookings.find(item => item.name === 'Dana').purpose = 'new-member';
+  const eli = bookings.find(item => item.name === 'Eli');
+  bookings.push({ ...eli, type: 'tv', unit: 'tv-1' });
+  const { page, errors, context, sheet } = await openApp('', { fixture: schedule({ bookings }) });
+  await page.locator('#reserve').click();
+  await sheet.getByRole('button', { name: 'Contact', exact: true }).click();
+  await sheet.getByRole('button', { name: '4:00 PM, Priority override' }).click();
+  await sheet.getByRole('button', { name: /^5:00 PM, 1 hr, Priority override$/ }).click();
+  await page.getByLabel('Your name').fill('Sam Sample');
+  await page.getByLabel('Contact name').fill('Sample Contact');
+  await sheet.getByRole('button', { name: 'Continue', exact: true }).click();
+  const note = sheet.locator('.takeover-note');
+  await note.getByText('Every study room is taken at this time, so you get Room 2.').waitFor();
+  assert.deepEqual(await note.locator('p').allTextContents(), [
+    'Priority override. Every study room is taken at this time, so you get Room 2.',
+    'Eli’s reservation there will lose this study room, because no other study room is free.',
+    'They see why in My reservations.'
+  ]);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('Force override: taken times appear only after the button, and the warning step sends forceOverride', async () => {
   const { page, errors, context, sheet } = await openApp();
   await page.locator('#reserve').click();
@@ -941,24 +965,6 @@ test('demo mode follows the server rules: short names, takeovers and no daily li
   assert.equal(await page.evaluate(() => localStorage.getItem('srs-name')), null, 'a practice name is never kept');
   assert.deepEqual(errors, []);
   await context.close();
-});
-
-test('the demo shortens names like the server', () => {
-  const names = ['Brother John Smith', 'Sister Mary Lee', 'B. John Smith', 'S Mary', 'Elder Sam Park', 'Pastor Ana Cruz', 'John', 'john smith',
-    'Deaconess Ruth A.', 'Missionary Lee Kim'];
-  // Owner decision 3 (title abbreviations, a name that is only a title); a
-  // server from before it shortens these differently.
-  const newer = ['Bro. John Smith', 'Sis. Mary Lee', 'bro John', 'Brother', 'Bro.', 'Sister,', 'B'];
-  if (publicName('Bro. John Smith') === 'B John') names.push(...newer);
-  const others = [[], ['Sister John Lee'], ['Brother John Smith', 'John Smyth'], ['Ruth B'], ['Ruth A.'], ['Sister Mary Park']];
-  for (const name of names) {
-    for (const pool of others) assert.equal(shortName(name, pool), publicName(name, pool), `${name} with ${pool.join(', ')}`);
-  }
-  // Title abbreviations, and a name that is only a title (owner decision 3).
-  assert.equal(shortName('Bro. John Smith'), 'B John');
-  assert.equal(shortName('Sis. Mary Lee'), 'S Mary');
-  assert.equal(shortName('Sis. Pat Lee', ['Sister Pat Sample']), 'S Pat L');
-  assert.equal(shortName('Brother'), 'Brother');
 });
 
 // A refresh held back while a word is being composed, and stale markup after

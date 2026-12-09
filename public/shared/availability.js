@@ -193,9 +193,10 @@ function takeoverOption(config, rows, day, type, start, end, purpose, units, now
 // this one starts, `toEnd`), 'moved' (another unit is free for its whole
 // time), 'replaced' (none is) or 'released' (none is, but the reservation
 // also holds a unit of another type, which it keeps: an Admin reservation
-// with a room and a TV keeps the TV). Reservations on one unit never overlap each
-// other, so the order the server places them in cannot change the outcome.
-// Mirrors takeOver in functions/lib/actions.js.
+// with a room and a TV keeps the TV), so `rows` must include every kind of
+// unit, not only `type`. Reservations on one unit never overlap each other, so
+// the order the server places them in cannot change the outcome. Mirrors
+// takeOver in functions/lib/actions.js.
 export function takeoverEffect(config, rows, day, type, start, end, purpose, unitId = null, now = serverNow(), force = false) {
   const choice = rangeChoice(config, rows, day, type, start, end, purpose, unitId, now, force);
   if (!choice?.takeover) return null;
