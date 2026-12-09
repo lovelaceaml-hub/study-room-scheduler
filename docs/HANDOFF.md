@@ -52,10 +52,14 @@ the weekly drift check is unaffected.
 | 2026-10-11 | #19 | Faster pages, 30-second refresh | [38173543197](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/38173543197) |
 
 Every Hosting release above deployed `hosting:app` only and was checked
-read-only afterwards. Since full suites became approval-only (2026-11-04), only
-the 2026-11-04 releases ran them, with Anthony's approval: `npm test` 141 of
-141, `test:browser` 77 of 77, `test:rules` 2 of 2. The browser suite has not
-been run in full since.
+read-only afterwards. Since full suites became approval-only (2026-11-04), they
+have run only with Anthony's approval:
+
+- 2026-11-04 releases: `npm test` 141 of 141, `test:browser` 77 of 77,
+  `test:rules` 2 of 2.
+- 2026-11-10, commit `abfa8ca`: `test:browser` 76 of 77. The one failure was a
+  test still expecting old label wording; it was corrected and passed when
+  rerun by itself. The whole browser suite has not been run since that fix.
 
 The first 2026-11-04 Hosting attempt
 ([run 41901214042](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/41901214042))
@@ -77,9 +81,11 @@ API is on, and the deploy account `gh-hosting-deploy@lvz-rooms` needed
   and the one-day release preflight use the live backend: look, never book.
 - The member and Admin pages refuse framing; the lobby TV page stays embeddable
   for signage tools.
-- The lobby feed `/api/lobby-schedule` is read by the LV Zion church display. It
-  shows short public names ("B John") or "Reserved", never full names or notes.
-  Keep its response shape.
+- The lobby feed `/api/lobby-schedule` sends short public names ("B John") or
+  "Reserved", never full names or notes. The LV Zion church display reads it on
+  its server and uses only `bookings[].date`, `room`, `start` and `end` and
+  `config.resources.room.units[].id` and `name`. It drops each booking's
+  `name`, so that TV shows room and time only. Keep the response shape.
 
 ## Open items
 
@@ -95,7 +101,8 @@ API is on, and the deploy account `gh-hosting-deploy@lvz-rooms` needed
   2027-10-31.
 - **Hosting deploy key** `gh-hosting-deploy@lvz-rooms`: rotate by 2027-09-28, or
   move Hosting to keyless sign-in like the backend. The preview workflow can be
-  started from any branch and reads that key.
+  started from any branch and reads that key; a protected GitHub environment
+  with required approval on the key would close that.
 - **For Anthony to decide:** 20 wrong Admin PINs from anywhere lock Admin for
   everyone for 15 minutes; there is no per-device booking limit (App Check would
   be the fix if abuse happens).
@@ -106,6 +113,14 @@ API is on, and the deploy account `gh-hosting-deploy@lvz-rooms` needed
   deploy. They can go once a backend release has been live for a while.
 - `public/admin/admin.js` is about 925 lines; split it only together with an
   approved browser suite run.
+- **Test gaps** (no test found 2026-12-09): saving a note on a reservation that
+  does not exist, restoring an ended reservation, the 2,000-record read limit,
+  and a failed Admin action leaving the session unextended.
+- **For Anthony to confirm:** the "Brother/Sister First Last" names in
+  `functions/test` are not real members (replace them with obvious placeholders
+  if any are), and the real Admin PIN is not one of the test PINs.
+- **Projects index:** check that it has this project's line (that repository
+  was not available to check).
 - `ops/cloud-shell/backend-deploy-wif.sh` sets up keyless sign-in for this repo
   and two other church apps; the shared identity pool lives in project
   `lv-zion-duties`, so changing that project breaks backend releases here.

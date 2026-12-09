@@ -87,8 +87,9 @@ test/              browser/server agreement tests and browser tests
 firestore.rules    browsers cannot read or write the database directly
 firebase.json      Hosting; /api/lobby-schedule is the lobby TV's schedule (the
                    publicLobbySchedule function), cached by the Hosting CDN for a minute.
-                   The LV Zion church display reads it too: keep its shape, and short
-                   names only
+                   It sends short names only. The LV Zion church display also reads it
+                   (date, room, start, end and the room names) and drops each booking's
+                   name, so that TV shows room and time only. Keep its shape
 legacy/            the old address, which redirects here
 ```
 
