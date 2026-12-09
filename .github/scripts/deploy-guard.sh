@@ -69,7 +69,7 @@ self_test() {
   expect refused hosting:channel:deploy "Bad_Channel" ${PV[@]+"${PV[@]}"} --project "$P" --expires 7d --json
   expect refused hosting:channel:deploy test-branch --only functions --project "$P" --expires 7d --json
   expect refused hosting:clone "$P:live" "$P:live"
-  expect refused functions:delete wmGroupmePost --project "$P"
+  expect refused functions:delete memberSchedule --project "$P"
   if [ "$R" != "hosting" ]; then
     expect refused deploy --only hosting --project "$P" --non-interactive
   fi
