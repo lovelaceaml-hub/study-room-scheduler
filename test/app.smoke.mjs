@@ -627,6 +627,32 @@ test('takeover: the preview names who is affected, follows the schedule, and sen
   await context.close();
 });
 
+// The schedule sends one row per unit, so a reservation holding a room and a
+// TV is two rows with one id. The server keeps the TV when it takes the room.
+test('takeover: a reservation that also holds a TV is told it loses only the room', async () => {
+  const bookings = structuredClone(BOOKINGS);
+  bookings.find(item => item.name === 'Dana').purpose = 'new-member';
+  const eli = bookings.find(item => item.name === 'Eli');
+  bookings.push({ ...eli, type: 'tv', unit: 'tv-1' });
+  const { page, errors, context, sheet } = await openApp('', { fixture: schedule({ bookings }) });
+  await page.locator('#reserve').click();
+  await sheet.getByRole('button', { name: 'Contact', exact: true }).click();
+  await sheet.getByRole('button', { name: '4:00 PM, Priority override' }).click();
+  await sheet.getByRole('button', { name: /^5:00 PM, 1 hr, Priority override$/ }).click();
+  await page.getByLabel('Your name').fill('Sam Sample');
+  await page.getByLabel('Contact name').fill('Sample Contact');
+  await sheet.getByRole('button', { name: 'Continue', exact: true }).click();
+  const note = sheet.locator('.takeover-note');
+  await note.getByText('Every study room is taken at this time, so you get Room 2.').waitFor();
+  assert.deepEqual(await note.locator('p').allTextContents(), [
+    'Priority override. Every study room is taken at this time, so you get Room 2.',
+    'Eli’s reservation there will lose this study room, because no other study room is free.',
+    'They see why in My reservations.'
+  ]);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('Force override: taken times appear only after the button, and the warning step sends forceOverride', async () => {
   const { page, errors, context, sheet } = await openApp();
   await page.locator('#reserve').click();
