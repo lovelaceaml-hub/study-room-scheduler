@@ -137,7 +137,7 @@ jobs:
         env:
           URL: ${{ steps.deploy.outputs.url }}
           TITLE: "LV Zion · Study Rooms"
-          ELEMENT: '<h1>LV Zion <span>Study Rooms</span></h1>'
+          ELEMENT: '<h1>Study Rooms <span>LV Zion</span></h1>'
         run: |
           set -euo pipefail
           page="$RUNNER_TEMP/page.html"
