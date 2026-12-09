@@ -4,14 +4,10 @@ Members reserve study rooms, whiteboards and TVs; the lobby TV shows the day's r
 
 ## Quick links
 
-- **Website:** [Reservations](https://lvrooms.web.app), [Lobby TV](https://lvrooms.web.app/tv.html), [Admin](https://lvrooms.web.app/admin/).
-- **Status:** Live. The Hosting release workflow now checks a temporary one-day preview before production and checks production after release. Latest release: Functions [run 43482232299](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/43482232299) and Hosting [run 43482741615](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/43482741615) (2026-11-13, 20-minute grace for free slots, time on the red line).
-- **Docs:** [Handoff](docs/HANDOFF.md), [Latest plan (complete)](docs/PLAN-19-hosting-release-preflight.md), [Review 2026-11-03](docs/reviews/2026-11-03-review.md), [Member guide](docs/USER-MANUAL.md), [All documents](docs/).
-
-- App: https://lvrooms.web.app
-- Lobby TV: https://lvrooms.web.app/tv.html
-- Admin: https://lvrooms.web.app/admin/
-- Demo with made-up data: add `?demo=1` to the app or TV address.
+- **Website:** [Reservations](https://lvrooms.web.app), [Lobby TV](https://lvrooms.web.app/tv.html), [Admin](https://lvrooms.web.app/admin/). Add `?demo=1` to the app or TV address for made-up data.
+- **Status:** Live. Latest release 2026-11-13 (20-minute grace for free slots, time on the red line); see the handoff.
+- **Docs:** [Handoff](docs/HANDOFF.md) (status, releases, open items), [Member guide](docs/USER-MANUAL.md).
+- **Repo:** https://github.com/lovelaceaml-hub/study-room-scheduler
 
 Schedule views refresh every 30 seconds while open. Booking and Admin changes
 refresh immediately. Admin pauses automatic refresh while the page is hidden,
@@ -21,8 +17,9 @@ minute.
 ## How it works
 
 - Members book any day of the week from today through the next three days, on a
-  30-minute grid from 10:00 AM to 11:00 PM, around service times. A time that has already
-  begun can't be reserved: at 11:10 the earliest start is 11:30. A reservation is confirmed
+  30-minute grid from 10:00 AM to 11:00 PM, around service times. A free slot can still be
+  reserved until 20 minutes after it begins (at 11:10 the 11:00 slot is open; at 11:20 the
+  earliest start is 11:30); a takeover never gets this grace. A reservation is confirmed
   right away.
 - Contact and New Member reservations have priority. When every unit is taken, a Contact
   reservation can take a unit held by New Member or Other reservations, and New Member can
@@ -42,9 +39,10 @@ minute.
 - Until a reservation ends, its device can cancel it or end it early; End early offers only
   times that have not passed.
 - Each browser signs in anonymously, so My reservations shows what was booked on that device.
-- The schedule and the lobby TV show a short public name ("Brother John Smith" becomes
-  "B John"; a last initial is added when two people with the same first name are booked
-  the same day) and the contact name, member name or purpose.
+- The schedule shows a short public name ("Brother John Smith" becomes "B John"; a last
+  initial is added when two people with the same first name are booked the same day) and
+  the contact name, member name or purpose. The lobby TV shows only the short name, or
+  "Reserved" for an Admin hold.
 - Admin (PIN-protected; it locks again after 20 minutes without a change) sees full names,
   adds reservations or holds on the same days members can book, cancels, ends early,
   restores, gives a reservation a new unit when a priority reservation took one, keeps
@@ -67,13 +65,16 @@ config.js itself makes sense (real dates, services on the grid, and so on).
 public/            the website (Firebase Hosting)
   index.html       member app
   app/             member app: main.js (schedule), booking.js and booking-steps.js (the booking
-                   sheet and what each step shows), details.js, mine.js, parts.js (markup the
-                   sheets share), store.js (data)
+                   sheet and what each step shows), details.js, mine.js, sheet.js (the sheet
+                   itself), parts.js (markup the sheets share), text.js (labels and sentences),
+                   icons.js, announce.js (screen-reader messages), store.js (data),
+                   demo-backend.js (stands in for the server with ?demo=1)
   admin/           Admin page: admin.js, records.js (what it reads from each reservation),
                    session.js (PIN, lock and session timing)
   tv.html, tv/     lobby TV: tv.js, status.js (each room's "In use", "Free until" line)
-  shared/          code and styles all three pages use, including availability.js (the
-                   browser's copy of the booking rules)
+  shared/          code and styles the pages share: availability.js (the browser's copy of
+                   the booking rules), firebase.js (the connection), format.js, dom.js,
+                   labels.js, demo.js (the sample schedule)
   sw.js            offline support
 functions/         Cloud Functions
   index.js         the endpoints
@@ -85,7 +86,9 @@ functions/         Cloud Functions
 test/              browser/server agreement tests and browser tests
 firestore.rules    browsers cannot read or write the database directly
 firebase.json      Hosting; /api/lobby-schedule is the lobby TV's schedule (the
-                   publicLobbySchedule function), cached by the Hosting CDN for a minute
+                   publicLobbySchedule function), cached by the Hosting CDN for a minute.
+                   The LV Zion church display reads it too: keep its shape, and short
+                   names only
 legacy/            the old address, which redirects here
 ```
 
@@ -96,7 +99,7 @@ Manager secret `STUDY_ROOM_ADMIN_PIN`.
 ## Tests
 
 ```sh
-npm install && npm install --prefix functions
+npm ci && npm ci --prefix functions
 npm_config_cache=/tmp/npm-cache npx playwright install chromium
 npm test               # rules, database actions, endpoints, and browser/server agreement
 npm run test:browser   # app, Admin and TV in a real browser with a fake backend
