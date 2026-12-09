@@ -10,12 +10,10 @@ import { createRequire } from 'node:module';
 import AxeBuilder from '@axe-core/playwright';
 import { start, newPage, lastCall, fitsWidth, TEST_NOW } from './support/harness.mjs';
 import { formatDay } from '../public/shared/format.js';
-import { shortName } from '../public/app/demo-backend.js';
 
 const require = createRequire(import.meta.url);
 const { bookableDates, dayInfo, todayAt } = require('../functions/lib/schedule.js');
 const { clientConfig } = require('../functions/lib/views.js');
-const { publicName } = require('../functions/lib/names.js');
 
 // Saturday, October 3, 2026 at a church-clock time.
 const saturdayAt = time => new Date(`2026-10-03T${time}:00-07:00`);
@@ -967,24 +965,6 @@ test('demo mode follows the server rules: short names, takeovers and no daily li
   assert.equal(await page.evaluate(() => localStorage.getItem('srs-name')), null, 'a practice name is never kept');
   assert.deepEqual(errors, []);
   await context.close();
-});
-
-test('the demo shortens names like the server', () => {
-  const names = ['Brother John Smith', 'Sister Mary Lee', 'B. John Smith', 'S Mary', 'Elder Sam Park', 'Pastor Ana Cruz', 'John', 'john smith',
-    'Deaconess Ruth A.', 'Missionary Lee Kim'];
-  // Owner decision 3 (title abbreviations, a name that is only a title); a
-  // server from before it shortens these differently.
-  const newer = ['Bro. John Smith', 'Sis. Mary Lee', 'bro John', 'Brother', 'Bro.', 'Sister,', 'B'];
-  if (publicName('Bro. John Smith') === 'B John') names.push(...newer);
-  const others = [[], ['Sister John Lee'], ['Brother John Smith', 'John Smyth'], ['Ruth B'], ['Ruth A.'], ['Sister Mary Park']];
-  for (const name of names) {
-    for (const pool of others) assert.equal(shortName(name, pool), publicName(name, pool), `${name} with ${pool.join(', ')}`);
-  }
-  // Title abbreviations, and a name that is only a title (owner decision 3).
-  assert.equal(shortName('Bro. John Smith'), 'B John');
-  assert.equal(shortName('Sis. Mary Lee'), 'S Mary');
-  assert.equal(shortName('Sis. Pat Lee', ['Sister Pat Sample']), 'S Pat L');
-  assert.equal(shortName('Brother'), 'Brother');
 });
 
 // A refresh held back while a word is being composed, and stale markup after

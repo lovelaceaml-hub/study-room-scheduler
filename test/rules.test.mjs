@@ -10,12 +10,14 @@ import {
 } from '../public/shared/availability.js';
 import { formatTime, formatRange, formatDuration, formatDay, toMinutes, toTime, nowIn, hasText, escapeHtml } from '../public/shared/format.js';
 import { DEMO_CONFIG, demoDays } from '../public/shared/demo.js';
+import { shortName } from '../public/app/demo-backend.js';
 
 const require = createRequire(import.meta.url);
 const serverConfig = require('../functions/lib/config.js');
 const serverBookings = require('../functions/lib/bookings.js');
 const schedule = require('../functions/lib/schedule.js');
 const { clientConfig, memberView } = require('../functions/lib/views.js');
+const { publicName } = require('../functions/lib/names.js');
 const actions = require('../functions/lib/actions.js');
 const { FakeFirestore } = require('../functions/test/support/fake-firestore.js');
 
@@ -369,6 +371,20 @@ test('demo mode uses the same rules and days as the server, every day of the wee
     const today = nowIn(config.timeZone, now).date;
     assert.deepEqual(demoDays(today), bookableDates(now).map(dayInfo), today);
   }
+});
+
+// Demo mode cannot load functions/, so it keeps its own copy of the
+// short-name rule; the two must agree.
+test('the demo shortens names like the server', () => {
+  const names = ['Brother John Smith', 'Sister Mary Lee', 'B. John Smith', 'S Mary', 'Elder Sam Park', 'Pastor Ana Cruz', 'John', 'john smith',
+    'Deaconess Ruth A.', 'Missionary Lee Kim', 'Bro. John Smith', 'Sis. Mary Lee', 'bro John', 'Brother', 'Bro.', 'Sister,', 'B', '   '];
+  const others = [[], ['Sister John Lee'], ['Brother John Smith', 'John Smyth'], ['Ruth B'], ['Ruth A.'], ['Sister Mary Park']];
+  for (const name of names) {
+    for (const pool of others) assert.equal(shortName(name, pool), publicName(name, pool), `${name} with ${pool.join(', ')}`);
+  }
+  assert.equal(shortName('Bro. John Smith'), 'B John');
+  assert.equal(shortName('Sis. Pat Lee', ['Sister Pat Sample']), 'S Pat L');
+  assert.equal(shortName('Brother'), 'Brother');
 });
 
 // The service worker stores these files for offline use. A missing file
