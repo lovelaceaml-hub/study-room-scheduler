@@ -200,6 +200,17 @@ for role in roles/cloudfunctions.developer roles/cloudscheduler.admin roles/serv
   project_role lv-zion-duties "$W_SA" "$role"
 done
 act_as lv-zion-duties "$W_SA" "$(runtime_sa lv-zion-duties us-central1 checkSheet)"
+# firebase-tools looks up every secret the Functions code defines on each
+# deploy, even for a subset. Viewer sees names and versions, never a value.
+for secret in SONG_INGEST_TOKEN MEMBER_SETUP_PIN WORSHIP_DUTY_OPENAI_API_KEY; do
+  if gcloud secrets describe "$secret" --project lv-zion-duties >/dev/null 2>&1; then
+    info "grant secretmanager.viewer on secret $secret only"
+    gcloud secrets add-iam-policy-binding "$secret" --project lv-zion-duties \
+      --member "serviceAccount:$W_SA" --role roles/secretmanager.viewer --condition=None --quiet >/dev/null
+  else
+    info "secret $secret does not exist in lv-zion-duties yet; create it, then run this again"
+  fi
+done
 if [ "${ADD_FIRESTORE_METADATA_ROLE:-0}" = "1" ]; then
   if ! gcloud iam roles describe firestoreDatabaseMetadataReader --project lv-zion-duties >/dev/null 2>&1; then
     info "creating custom role firestoreDatabaseMetadataReader (datastore.databases.getMetadata only)"
