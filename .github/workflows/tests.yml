@@ -42,7 +42,7 @@ jobs:
           npm ci --prefix functions
       - name: Rules, database actions, endpoints and browser/server agreement
         run: npm test
-      - name: Install Chromium for the release checker
+      - name: Install Chromium (the release checker opens pages in it)
         run: npx playwright install --with-deps chromium
       - name: Read-only release checker against loopback fixtures
         run: npm run test:release-check
