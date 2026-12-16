@@ -1,8 +1,8 @@
-# Focused checks: the only tests that start by themselves. They run on pull
+# Focused checks: guard self-tests and a syntax check. They run on pull
 # requests (Dependabot's included) unless only documents changed, take well under
-# a minute, need no install and use no secrets. They do NOT test booking, the
-# pages or the database, so a pass here is not a full test pass. The full suites
-# are in "Tests" (tests.yml) and need Anthony's approval for each run.
+# a minute, need no install and use no secrets. The fast booking and database
+# tests run automatically in "Tests" (tests.yml); the slow browser and emulator
+# suites there need Anthony's approval for each run.
 name: Focused checks
 
 on:

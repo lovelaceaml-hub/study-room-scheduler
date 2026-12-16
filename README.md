@@ -111,14 +111,14 @@ check that two people can never get the same unit. Tests that depend on the date
 fixed clock (the browser tests on Saturday, October 3, 2026, 9:00 AM in Los Angeles; the
 server tests on the Thursday before), so they pass on any day and at any hour.
 
-Full test suites run only with Anthony's approval for that exact run. On GitHub they are the
-**Tests** workflow: Actions tab, Run workflow, tick `full_suite_approved`. Left unticked, it
-stops with "Nothing was tested". Nothing starts them by itself.
+The fast tests (`npm test` and the release checker: rules, booking and database actions,
+endpoints) run by themselves in the **Tests** workflow on every pull request and every push
+to `main`, and before every release and preview. The slow suites (the browser tests and the
+Firestore rules on the emulator) run only with Anthony's approval for that exact run: Actions
+tab, **Tests**, Run workflow, tick `full_suite_approved`.
 
-The only automatic check is **Focused checks**, on pull requests that change more than documents:
-the deploy-guard self-test, the backend guard test and a syntax check of every JavaScript file.
-It does not test booking, the pages or the database, so a pull request can pass it and still
-have a bug in those.
+**Focused checks** also runs on pull requests that change more than documents: the
+deploy-guard self-test, the backend guard test and a syntax check of every JavaScript file.
 
 ## Looking at live data
 
@@ -162,9 +162,9 @@ workflow; only when Anthony says to release):
   are accepted, and each is deployed by name, so CI never deletes a function.
 - `rules`: tick to also release `firestore.rules`.
 - `confirm`: type `RELEASE`.
-- `full_suite_approved`: tick only when Anthony approved the tests for this run.
+- `full_suite_approved`: tick only when Anthony approved the emulator tests for this run.
 
-When ticked, it runs `npm test` and the rules emulator tests first. Either way it then signs in
+It always runs `npm test` first, and the rules emulator tests too when ticked. It then signs in
 to Google without a key
 (Workload Identity Federation: Google gives the token only to that workflow file, started by
 hand, on `main`) and deploys through `.github/scripts/deploy-guard.sh`. A first run with
