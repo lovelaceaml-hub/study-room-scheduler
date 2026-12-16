@@ -42,11 +42,10 @@ jobs:
           npm ci --prefix functions
       - name: Rules, database actions, endpoints and browser/server agreement
         run: npm test
+      - name: Install Chromium for the release checker
+        run: npx playwright install --with-deps chromium
       - name: Read-only release checker against loopback fixtures
         run: npm run test:release-check
-      - name: Install the Chromium browser (slow suite, approval only)
-        if: github.event_name == 'workflow_dispatch' && inputs.full_suite_approved
-        run: npx playwright install --with-deps chromium
       - name: App, Admin and TV in a real browser (slow suite, approval only)
         if: github.event_name == 'workflow_dispatch' && inputs.full_suite_approved
         run: npm run test:browser
