@@ -57,7 +57,7 @@ jobs:
           if [ "$FULL_SUITE_APPROVED" = "true" ]; then
             echo "### Fast tests and the approved slow suites ran (check each step's result)" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "### Fast tests ran; browser and emulator suites NOT RUN (they need full_suite_approved)" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Fast tests scheduled (check each step); browser and emulator suites NOT RUN (they need full_suite_approved)" >> "$GITHUB_STEP_SUMMARY"
           fi
 
   firestore-rules:
