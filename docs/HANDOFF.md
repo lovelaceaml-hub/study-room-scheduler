@@ -64,7 +64,12 @@ For a switch on day T (example: Monday, January 11, 2027):
 - Day T opens for members here at midnight at the start of T minus 3, so `lastDay`
   must be live before then. Turning it on earlier is safe: it only shows the banner
   sooner.
-- lvz.app must accept T and later only, or a day could be open in both.
+- lvz.app's "first day to book here" must be T itself (`2027-01-11` in the example),
+  or a day could be open in both. Both are dates on the Las Vegas clock. See
+  [lvzion-official#141](https://github.com/lovelaceaml-hub/lvzion-official/pull/141).
+- From the moment `lastDay` is live, do not add or restore anything in Admin here
+  for T or later: members book those days in lvz.app, and neither app sees the
+  other's reservations. Admin is left able to only for going back.
 - If `moved` is released late, nothing is double booked: once `lastDay` is over,
   members already cannot book here and the banner says "Book study rooms at
   lvz.app".

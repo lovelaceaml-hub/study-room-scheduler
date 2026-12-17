@@ -43,8 +43,8 @@ const WEEKLY_DAYS = {
 //   ] }
 const SPECIAL_DAYS = [];
 
-// Moving to lvz.app. Both settings are off here: `lastDay` empty, `moved`
-// false. Each works once this file is released with Functions; docs/HANDOFF.md
+// Moving to lvz.app. A setting is off while `lastDay` is '' and `moved` is
+// false. A change works once this file is released with Functions; docs/HANDOFF.md
 // has the steps.
 //   lastDay  the last day members can reserve here, such as '2027-01-10'. They
 //            cannot make a new reservation for a later day, and the member page
