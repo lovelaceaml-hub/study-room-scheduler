@@ -125,6 +125,82 @@ test('one device may make any number of reservations, on one day and in a row', 
   assert.equal(mine.length, starts.length + 1);
 });
 
+// ---------- Moving to lvz.app (HANDOVER in config.js) ----------
+
+const SUNDAY = '2026-10-04';
+const handover = changes => Object.assign(config.HANDOVER, changes);
+const adminAdds = (token, date, start = '16:00') => run('adminBookingAction', 'admin-device', {
+  sessionToken: token, action: 'add', booking: { date, start, end: '17:00', name: 'Brother Sam Sample', purpose: 'other', reservedFor: 'Study', assignments: { room: 'room-4' } }
+});
+
+test('with both settings off, members book every open day and the page is told nothing', async () => {
+  for (const date of ['2026-10-01', '2026-10-02', SATURDAY, SUNDAY]) {
+    assert.equal((await run('memberSubmitBooking', 'device-a', { ...member, date })).unit, 'room-1', date);
+  }
+  assert.equal((await run('memberSchedule', 'device-a')).handover, null);
+});
+
+test('with a last day, members book through that day and not after it; Admin still can', async () => {
+  handover({ lastDay: SATURDAY });
+  const refusal = { code: 'invalid-argument', message: 'From Sunday, October 4, book study rooms at lvz.app.' };
+  await run('memberSubmitBooking', 'device-a', { ...member, date: '2026-10-02' });
+  assert.equal((await run('memberSubmitBooking', 'device-a', member)).unit, 'room-1', 'the last day itself');
+  seedBooking(db, 'theirs', { date: SUNDAY, assignments: { room: 'room-2' } });
+  const before = db.all('bookings').length;
+  const later = { ...member, date: SUNDAY };
+  await assert.rejects(run('memberSubmitBooking', 'device-a', later), refusal);
+  await assert.rejects(run('memberSubmitBooking', 'device-a', { ...later, resourceType: 'tv' }), refusal, 'TVs and whiteboards too');
+  await assert.rejects(run('memberSubmitBooking', 'device-a', { ...later, purpose: 'contact', requestedUnit: 'room-2', takeoverUnit: 'room-2', forceOverride: true }),
+    refusal, 'nor with a Force override');
+  assert.equal(db.all('bookings').length, before, 'nothing was saved');
+  const token = await signIn();
+  const added = await adminAdds(token, SUNDAY);
+  assert.equal(db.read('bookings', added.id).date, SUNDAY);
+  const view = await run('memberSchedule', 'device-a');
+  assert.deepEqual(view.handover, { lastDay: SATURDAY, moved: false, name: 'lvz.app', url: 'https://lvz.app/modules/study-rooms' });
+  assert.deepEqual(view.days.map(day => day.date), ['2026-10-01', '2026-10-02', SATURDAY, SUNDAY], 'later days stay in view');
+});
+
+test('once the last day is over, members are still refused', async () => {
+  handover({ lastDay: '2026-09-30' });
+  await assert.rejects(run('memberSubmitBooking', 'device-a', { ...member, date: '2026-10-01' }),
+    { code: 'invalid-argument', message: 'From Thursday, October 1, book study rooms at lvz.app.' });
+});
+
+test('once moved, members cannot book any day; Admin, the lobby TV and the records stay', async () => {
+  seedBooking(db, 'theirs', { assignments: { room: 'room-1' } });
+  const lobby = (await fetchLobby()).body;
+  const stored = JSON.stringify(db.all('bookings'));
+  handover({ lastDay: SATURDAY, moved: true });
+  for (const date of ['2026-10-01', SATURDAY, SUNDAY]) {
+    await assert.rejects(run('memberSubmitBooking', 'device-a', { ...member, date }),
+      { code: 'invalid-argument', message: 'Study room booking has moved to lvz.app. Reserve there instead.' }, date);
+  }
+  assert.equal(JSON.stringify(db.all('bookings')), stored);
+  assert.deepEqual((await fetchLobby()).body, lobby, 'the public feed is exactly the same');
+  assert.equal((await run('memberSchedule', 'device-a')).handover.moved, true);
+  const token = await signIn();
+  await adminAdds(token, SUNDAY);
+  assert.equal((await run('adminSchedule', 'admin-device', { sessionToken: token })).bookings.length, 2);
+
+  handover({ lastDay: '', moved: false });
+  assert.equal((await run('memberSubmitBooking', 'device-a', { ...member, date: SUNDAY })).unit, 'room-1', 'switched off again, members book as before');
+});
+
+test('with either setting on, members still cancel, end early and get a lost answer again', async () => {
+  for (const on of [{ lastDay: '2026-10-02', moved: false }, { lastDay: '', moved: true }]) {
+    db.clear();
+    handover({ lastDay: '', moved: false });
+    const request = { ...member, end: '12:30', requestId: 'handover-0123456789' };
+    const booked = await run('memberSubmitBooking', 'device-a', request);
+    handover(on);
+    assert.deepEqual(await run('memberSubmitBooking', 'device-a', request), { ...booked, repeated: true });
+    assert.deepEqual(await run('memberEndBookingEarly', 'device-a', { bookingId: booked.id, end: '12:00' }), { end: '12:00' });
+    assert.deepEqual(await run('memberCancelBooking', 'device-a', { bookingId: booked.id }), { ok: true });
+    assert.equal((await run('memberSchedule', 'device-a')).mine[0].status, 'cancelled');
+  }
+});
+
 // ---------- Lobby TV ----------
 
 test('the lobby gets public rows only, with CORS and caching', async () => {

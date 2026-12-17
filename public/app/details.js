@@ -7,6 +7,7 @@ import { cancel } from './store.js';
 import { createSheet } from './sheet.js';
 import { purposeLabel, detailLabel, placeLabel, reservationActions, HOLD } from './text.js';
 import { summaryHtml, disabledAttr } from './parts.js';
+import { canReserveOn } from './handover.js';
 import { ICONS } from './icons.js';
 import { announce } from './announce.js';
 
@@ -94,7 +95,7 @@ export function createDetailsSheet({ getState, onEndEarly, onForce }) {
   function forceHtml() {
     const booking = row();
     const { config } = getState();
-    if (booking.purpose === HOLD || earliestStart(config, booking.date) >= toMinutes(booking.end)) return '';
+    if (booking.purpose === HOLD || !canReserveOn(getState(), booking.date) || earliestStart(config, booking.date) >= toMinutes(booking.end)) return '';
     const disabled = disabledAttr(getState(), busy);
     return `<div class="force-offer">
       <p class="hint">No longer needed? If you know this reservation is not needed any more, you can take its place.</p>

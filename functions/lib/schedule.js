@@ -4,7 +4,7 @@
 // strings and all times are 'HH:MM' strings on the church's local clock.
 
 const {
-  TIME_ZONE, OPEN, CLOSE, SLOT_MINUTES, BOOKING_WINDOW_DAYS, WEEKLY_DAYS, SPECIAL_DAYS
+  TIME_ZONE, OPEN, CLOSE, SLOT_MINUTES, BOOKING_WINDOW_DAYS, WEEKLY_DAYS, SPECIAL_DAYS, HANDOVER
 } = require('./config');
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -124,6 +124,21 @@ function dayInfo(date) {
   return { date, scheduled: services !== null, services: services || [] };
 }
 
+// '2026-10-05' -> 'Monday, October 5'
+function dayLabel(date) {
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T12:00:00Z`));
+}
+
+// Why members cannot make a new reservation on `date` because booking is
+// moving to lvz.app (HANDOVER in config.js), or null when they can. Admin is
+// never asked this: going back to this app needs the later days.
+function handoverError(date) {
+  const { lastDay, moved, name } = HANDOVER;
+  if (moved) return `Study room booking has moved to ${name}. Reserve there instead.`;
+  if (lastDay && date > lastDay) return `From ${dayLabel(addDays(lastDay, 1))}, book study rooms at ${name}.`;
+  return null;
+}
+
 // Why a reservation time is not allowed, or null when it is.
 function timeError(date, start, end, now = new Date()) {
   const from = toMinutes(start);
@@ -182,6 +197,7 @@ module.exports = {
   lobbyDates,
   dayInfo,
   timeError,
+  handoverError,
   earlierEnds,
   earlyEnds,
   earlyEndError

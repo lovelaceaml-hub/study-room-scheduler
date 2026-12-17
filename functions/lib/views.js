@@ -152,11 +152,19 @@ function myReservations(records, dates, uid, now) {
     });
 }
 
+// Where booking is moving, for the member page: the same two settings the
+// server enforces (handoverError in schedule.js), or null when both are off.
+function handoverView() {
+  const { lastDay, moved, name, url } = config.HANDOVER;
+  return lastDay || moved ? { lastDay: lastDay || null, moved, name, url } : null;
+}
+
 function memberView(records, dates, uid, now = new Date()) {
   return {
     version: 2,
     serverTime: now.getTime(),
     config: clientConfig(),
+    handover: handoverView(),
     days: daysView(dates),
     bookings: scheduleRows(records, dates, uid),
     mine: myReservations(records, dates, uid, now)

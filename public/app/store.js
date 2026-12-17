@@ -17,7 +17,7 @@ const demo = new URLSearchParams(location.search).get('demo') === '1';
 
 // status: 'connecting' | 'live' | 'demo' | 'offline' | 'error'
 //   | 'slow' (no answer in time) | 'outdated' (the server sends a newer schedule format)
-let state = { status: 'connecting', demo, config: null, days: [], bookings: [], mine: [] };
+let state = { status: 'connecting', demo, config: null, handover: null, days: [], bookings: [], mine: [] };
 const listeners = new Set();
 let backend = null;
 let timer = null;
@@ -83,7 +83,7 @@ async function load(current) {
       changes = { status: 'outdated' };
     } else {
       if (!view.config || !Array.isArray(view.days)) throw new Error('Unexpected schedule format');
-      changes = { status: demo ? 'demo' : 'live', config: view.config, days: view.days, bookings: view.bookings || [], mine: view.mine || [] };
+      changes = { status: demo ? 'demo' : 'live', config: view.config, handover: view.handover || null, days: view.days, bookings: view.bookings || [], mine: view.mine || [] };
     }
   } catch (error) {
     changes = { status: error.slow ? 'slow' : navigator.onLine === false ? 'offline' : 'error' };

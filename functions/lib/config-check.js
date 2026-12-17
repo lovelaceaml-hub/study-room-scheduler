@@ -49,6 +49,11 @@ function configProblems(rules) {
     checkServices(where, day?.services);
   }
 
+  const { lastDay, moved, name, url } = rules.HANDOVER || {};
+  if (lastDay !== '' && Number.isNaN(weekdayOf(lastDay))) problems.push("HANDOVER: lastDay must be a real date (YYYY-MM-DD), or '' for off.");
+  if (typeof moved !== 'boolean') problems.push('HANDOVER: moved must be true or false.');
+  if (!name || typeof name !== 'string' || !/^https:\/\/\S+$/.test(url)) problems.push('HANDOVER: name and an https url are needed for the link.');
+
   const ids = Object.values(rules.RESOURCES).flatMap(resource => resource.units.map(unit => unit.id));
   for (const id of ids) {
     if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(id)) problems.push(`RESOURCES: unit id ${JSON.stringify(id)} must be letters, digits, - or _.`);
