@@ -39,6 +39,7 @@
 
     <main class="schedule">
       <h2 class="visually-hidden">Schedule</h2>
+      <div id="handover"></div>
       <div class="day-picker">
         <button type="button" class="day-step" id="days-back" aria-label="Earlier days" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg>
@@ -57,6 +58,8 @@
         <div class="grid" id="grid"></div>
       </section>
     </main>
+
+    <main class="moved" id="moved" hidden></main>
   </div>
 
   <dialog class="sheet" id="booking-sheet" aria-labelledby="booking-title"></dialog>

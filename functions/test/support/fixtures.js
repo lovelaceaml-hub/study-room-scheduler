@@ -19,23 +19,28 @@ function local(date, time) {
 }
 
 // Mocks Date (and so Timestamp.now) for every test in the file, starting each
-// test on Thursday morning, keeps SPECIAL_DAYS empty and puts back any weekday
-// a test took out of WEEKLY_DAYS. Both are shared by reference with
-// schedule.js, so they are changed in place.
+// test on Thursday morning, keeps SPECIAL_DAYS empty, puts back any weekday a
+// test took out of WEEKLY_DAYS, and starts with the move to lvz.app switched
+// off (HANDOVER), whatever config.js says, so the tests still pass on the day it
+// is switched on. All are shared by reference with schedule.js, so they are
+// changed in place.
 function useFixedClock() {
   const saved = [...config.SPECIAL_DAYS];
   const weekly = { ...config.WEEKLY_DAYS };
+  const handover = { ...config.HANDOVER };
   const restoreWeekly = () => Object.assign(config.WEEKLY_DAYS, weekly);
   before(() => mock.timers.enable({ apis: ['Date'], now: THURSDAY }));
   beforeEach(() => {
     mock.timers.setTime(THURSDAY.getTime());
     config.SPECIAL_DAYS.length = 0;
     restoreWeekly();
+    Object.assign(config.HANDOVER, { lastDay: '', moved: false });
   });
   after(() => {
     mock.timers.reset();
     config.SPECIAL_DAYS.splice(0, config.SPECIAL_DAYS.length, ...saved);
     restoreWeekly();
+    Object.assign(config.HANDOVER, handover);
   });
 }
 

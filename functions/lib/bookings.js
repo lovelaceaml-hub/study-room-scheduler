@@ -23,7 +23,7 @@
 // have no `needs`, and then the types they hold stand in for it.
 
 const { RESOURCES, PURPOSES, HOLD, NAME_MAX, NOTE_MAX, HOLD_REASON_MAX } = require('./config');
-const { toMinutes, timeError, hasPassed, startClosed, clockAt } = require('./schedule');
+const { toMinutes, timeError, handoverError, hasPassed, startClosed, clockAt } = require('./schedule');
 
 const TYPES = Object.keys(RESOURCES);
 const PURPOSE_ORDER = Object.keys(PURPOSES);
@@ -225,6 +225,8 @@ function optionalUnit(value, type) {
 function parseMemberRequest(data, now = new Date()) {
   const input = data && typeof data === 'object' ? data : {};
   const when = parseWhen(input, now);
+  const movedAway = handoverError(when.date);
+  if (movedAway) throw new Error(movedAway);
   const type = input.resourceType;
   if (!TYPES.includes(type)) throw new Error('Choose a study room, whiteboard or TV.');
   if (!isPurpose(input.purpose)) throw new Error('Choose what the reservation is for.');

@@ -43,6 +43,22 @@ const WEEKLY_DAYS = {
 //   ] }
 const SPECIAL_DAYS = [];
 
+// Moving to lvz.app. A setting is off while `lastDay` is '' and `moved` is
+// false. A change works once this file is released with Functions; docs/HANDOFF.md
+// has the steps.
+//   lastDay  the last day members can reserve here, such as '2027-01-10'. They
+//            cannot make a new reservation for a later day, and the member page
+//            says to book those days at lvz.app.
+//   moved    true: members cannot make any new reservation here, and the member
+//            page only says "We moved" with the link.
+// Neither limits Admin, the lobby TV, or cancelling and ending early.
+const HANDOVER = {
+  lastDay: '',
+  moved: false,
+  name: 'lvz.app',
+  url: 'https://lvz.app/modules/study-rooms'
+};
+
 const RESOURCES = {
   room: {
     label: 'Study room',
@@ -130,6 +146,7 @@ module.exports = {
   BOOKING_WINDOW_DAYS,
   WEEKLY_DAYS,
   SPECIAL_DAYS,
+  HANDOVER,
   RESOURCES,
   PURPOSES,
   HOLD,

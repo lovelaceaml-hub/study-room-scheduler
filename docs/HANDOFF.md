@@ -14,6 +14,84 @@ production, and stops if any check fails. It repeats those read-only checks
 after publishing. The production release deployed `hosting:app` only; no
 Functions or Firestore rules were deployed, and no booking data was changed.
 
+## Moving study room booking to lvz.app (built, both settings off)
+
+Two settings in `HANDOVER` in `functions/lib/config.js` hand booking over to
+lvz.app. Both are off, and while they are off members see and can do exactly what
+they could before. Only Anthony picks the switch day.
+
+| Setting | Off | On | What it does |
+|---|---|---|---|
+| `lastDay` | `''` | `'2027-01-10'` (a date) | Members cannot make a new reservation for any later day. A banner says from which day to book at lvz.app. Later days stay in view with no open times. |
+| `moved` | `false` | `true` | Members cannot make any new reservation. The member page only says "We moved", with the link, plus "My reservations here" for someone who still has one. |
+
+The server enforces both, for rooms, whiteboards and TVs, Priority and Force
+override included. This app has no "move my reservation" for members, so there is
+nothing else to block. Neither setting touches Admin (it can still add, restore
+and cancel on every open day), members' Cancel and End early, the stored data,
+the lobby TV or its public feed.
+
+### Release the code first, once (nothing changes for members)
+
+1. Merge the pull request.
+2. GitHub, Actions, **Firebase backend release (Functions and rules)**, Run
+   workflow on `main`: `functions` = `ALL`, `rules` unticked, `confirm` =
+   `RELEASE`.
+3. Then **Firebase release (production)**, Run workflow on `main`.
+
+Both are needed: the first makes the server able to refuse, the second gives the
+member page its banner and "We moved" page. Do this well before the switch.
+
+### Turn a setting on or off
+
+The same three steps each time. No site release is needed.
+
+1. Edit the one line in `HANDOVER` in `functions/lib/config.js` through a pull
+   request, and merge it when its checks pass.
+2. Run **Firebase backend release (Functions and rules)** on `main`:
+   `functions` = `ALL`, `rules` unticked, `confirm` = `RELEASE`. Use `ALL`, or the
+   weekly drift check will report the others as different.
+3. Open https://lvrooms.web.app and look, without booking. Open pages catch up by
+   themselves within about 30 seconds.
+
+For a switch on day T (example: Monday, January 11, 2027):
+
+| When | Change | Example |
+|---|---|---|
+| By the end of T minus 4 | `lastDay` = the day **before** T | `lastDay: '2027-01-10'`, live before midnight on Thursday, January 7 |
+| On T | `moved: true` (leave `lastDay` as it is) | |
+
+- Day T opens for members here at midnight at the start of T minus 3, so `lastDay`
+  must be live before then. Turning it on earlier is safe: it only shows the banner
+  sooner.
+- lvz.app's "first day to book here" must be T itself (`2027-01-11` in the example),
+  or a day could be open in both. Both are dates on the Las Vegas clock. See
+  [lvzion-official#141](https://github.com/lovelaceaml-hub/lvzion-official/pull/141).
+- From the moment `lastDay` is live, do not add or restore anything in Admin here
+  for T or later: members book those days in lvz.app, and neither app sees the
+  other's reservations. Admin is left able to only for going back.
+- If `moved` is released late, nothing is double booked: once `lastDay` is over,
+  members already cannot book here and the banner says "Book study rooms at
+  lvz.app".
+- A date typed wrong (`'2027-1-10'`) fails the tests and stops the release.
+
+### Going back to this app
+
+1. Pause booking in lvz.app first, so both never take bookings at once.
+2. While the member page still says "We moved", a manager enters lvz.app's
+   bookings for the next 4 days in Admin here, and checks the two lists match.
+3. Set `lastDay: ''` and `moved: false` and release as above. The schedule comes
+   back by itself.
+
+Do not use the Firebase console's Hosting Rollback to switch a setting off: the
+settings live in Functions, so an older page would offer times the server refuses.
+
+### Undo the code itself
+
+Revert the pull request on `main` and release Functions (`ALL`) as above, then run
+**Firebase release (production)**. For the site alone, Rollback in the Firebase
+console under Hosting, site `lvrooms`, also works while both settings are off.
+
 ## 20-minute grace and time on the red line 2026-11-13
 
 A free slot can be reserved until 20 minutes after it begins (at 10:14 the
