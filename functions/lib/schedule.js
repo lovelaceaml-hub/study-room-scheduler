@@ -129,14 +129,18 @@ function dayLabel(date) {
   return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T12:00:00Z`));
 }
 
-// Why members cannot make a new reservation on `date` because booking is
-// moving to lvz.app (HANDOVER in config.js), or null when they can. Admin is
-// never asked this: going back to this app needs the later days.
-function handoverError(date) {
-  const { lastDay, moved, name } = HANDOVER;
-  if (moved) return `Study room booking has moved to ${name}. Reserve there instead.`;
+// The last reservation date applies to both members and Admin.
+function handoverDateError(date) {
+  const { lastDay, name } = HANDOVER;
   if (lastDay && date > lastDay) return `From ${dayLabel(addDays(lastDay, 1))}, book study rooms at ${name}.`;
   return null;
+}
+
+// Only member booking closes completely when the site has moved.
+function handoverError(date) {
+  const { moved, name } = HANDOVER;
+  if (moved) return `Study room booking has moved to ${name}. Reserve there instead.`;
+  return handoverDateError(date);
 }
 
 // Why a reservation time is not allowed, or null when it is.
@@ -197,6 +201,7 @@ module.exports = {
   lobbyDates,
   dayInfo,
   timeError,
+  handoverDateError,
   handoverError,
   earlierEnds,
   earlyEnds,

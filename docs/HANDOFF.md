@@ -22,14 +22,13 @@ they could before. Only Anthony picks the switch day.
 
 | Setting | Off | On | What it does |
 |---|---|---|---|
-| `lastDay` | `''` | `'2027-01-10'` (a date) | Members cannot make a new reservation for any later day. A banner says from which day to book at lvz.app. Later days stay in view with no open times. |
+| `lastDay` | `''` | `'2027-01-10'` (a date) | Members cannot make a new reservation for any later day. Admin cannot add reservations, place holds, restore bookings or assign replacement units for later days. The member page shows a banner and keeps later days in view with no open times. |
 | `moved` | `false` | `true` | Members cannot make any new reservation. The member page only says "We moved", with the link, plus "My reservations here" for someone who still has one. |
 
-The server enforces both, for rooms, whiteboards and TVs, Priority and Force
-override included. This app has no "move my reservation" for members, so there is
-nothing else to block. Neither setting touches Admin (it can still add, restore
-and cancel on every open day), members' Cancel and End early, the stored data,
-the lobby TV or its public feed.
+The server enforces the cutoff for rooms, whiteboards and TVs, including special
+opening days, Priority and Force override. Admin can add and restore reservations
+through the last day. Admin and members can still cancel and end reservations
+early. Existing records stay visible as before, including on the lobby TV.
 
 ### Release the code first, once (nothing changes for members)
 
@@ -61,15 +60,14 @@ For a switch on day T (example: Monday, January 11, 2027):
 | By the end of T minus 4 | `lastDay` = the day **before** T | `lastDay: '2027-01-10'`, live before midnight on Thursday, January 7 |
 | On T | `moved: true` (leave `lastDay` as it is) | |
 
-- Day T opens for members here at midnight at the start of T minus 3, so `lastDay`
-  must be live before then. Turning it on earlier is safe: it only shows the banner
-  sooner.
+- The usual booking window opens day T at midnight at the start of T minus 3.
+  Check `SPECIAL_DAYS` for any day T or later that opens sooner. Release
+  `lastDay` before the first of those days opens for reservations.
 - lvz.app's "first day to book here" must be T itself (`2027-01-11` in the example),
   or a day could be open in both. Both are dates on the Las Vegas clock. See
   [lvzion-official#141](https://github.com/lovelaceaml-hub/lvzion-official/pull/141).
-- From the moment `lastDay` is live, do not add or restore anything in Admin here
-  for T or later: members book those days in lvz.app, and neither app sees the
-  other's reservations. Admin is left able to only for going back.
+- Once `lastDay` is live, the server refuses Admin adds and restores for T or later.
+  Reservations for those days go in lvz.app.
 - If `moved` is released late, nothing is double booked: once `lastDay` is over,
   members already cannot book here and the banner says "Book study rooms at
   lvz.app".
@@ -78,10 +76,11 @@ For a switch on day T (example: Monday, January 11, 2027):
 ### Going back to this app
 
 1. Pause booking in lvz.app first, so both never take bookings at once.
-2. While the member page still says "We moved", a manager enters lvz.app's
-   bookings for the next 4 days in Admin here, and checks the two lists match.
-3. Set `lastDay: ''` and `moved: false` and release as above. The schedule comes
-   back by itself.
+2. Release `lastDay: ''` with `moved: true`. This reopens Admin booking while the
+   member page still says "We moved".
+3. A manager enters lvz.app's bookings for the next 4 days in Admin here and
+   checks that the two lists match.
+4. Release `moved: false` to reopen member booking here.
 
 Do not use the Firebase console's Hosting Rollback to switch a setting off: the
 settings live in Functions, so an older page would offer times the server refuses.

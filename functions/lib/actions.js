@@ -6,7 +6,7 @@
 const { FieldValue } = require('firebase-admin/firestore');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { RESOURCES, KEEP_DAYS, NOTE_MAX } = require('./config');
-const { addDays, todayAt, hasEnded, earlyEndError } = require('./schedule');
+const { addDays, todayAt, hasEnded, earlyEndError, handoverDateError } = require('./schedule');
 const {
   TYPES, REQUEST_ID, unitIds, unitName, inSentence, emptyAssignments, heldUnit, heldAssignments, typesHeld, neededTypes,
   freeUnit, takeoverTarget, shortenedEnd, conflictWith, text
@@ -248,7 +248,13 @@ async function endEarly(db, id, end, uid, actor, now = new Date()) {
 
 // ---------- Admin ----------
 
+function requireLegacyBookingDate(date) {
+  const problem = handoverDateError(date);
+  if (problem) throw new HttpsError('failed-precondition', problem);
+}
+
 async function adminAdd(db, booking, uid) {
+  requireLegacyBookingDate(booking.date);
   const ref = db.collection(BOOKINGS).doc();
   const { note, ...fields } = booking;
   await db.runTransaction(async transaction => {
@@ -279,6 +285,7 @@ async function adminRestore(db, id, assignments, uid) {
   const ref = db.collection(BOOKINGS).doc(bookingId(id));
   await db.runTransaction(async transaction => {
     const booking = await existing(transaction, ref);
+    requireLegacyBookingDate(booking.date);
     const active = booking.status === 'approved';
     const needed = neededTypes(booking);
     const types = active ? needed.filter(type => !heldUnit(booking, type)) : needed;
