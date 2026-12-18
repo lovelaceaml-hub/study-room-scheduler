@@ -61,8 +61,8 @@ a change there plus a Functions deploy is the whole change. The sample rules in
 `public/shared/demo.js` must match; `npm test` fails if they don't, and it also checks that
 config.js itself makes sense (real dates, services on the grid, and so on).
 
-`HANDOVER` in the same file moves booking to lvz.app: a last day members can book here, and a
-"We moved" page. Both are off; [the handoff](docs/HANDOFF.md#moving-study-room-booking-to-lvzapp-built-both-settings-off)
+`HANDOVER` in the same file moves booking to lvz.app. It sets the last day for new and
+restored reservations here, and controls the member "We moved" page. Both are off; [the handoff](docs/HANDOFF.md#moving-study-room-booking-to-lvzapp-built-both-settings-off)
 says how to switch each on and off. The sample rules do not need a copy.
 
 ## Code
