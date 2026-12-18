@@ -22,7 +22,7 @@ they could before. Only Anthony picks the switch day.
 
 | Setting | Off | On | What it does |
 |---|---|---|---|
-| `lastDay` | `''` | `'2027-01-10'` (a date) | Members cannot make a new reservation for any later day. Admin cannot add reservations, place holds, restore bookings or assign replacement units for later days. A banner says from which day to book at lvz.app. Later days stay in view with no open times. |
+| `lastDay` | `''` | `'2027-01-10'` (a date) | Members cannot make a new reservation for any later day. Admin cannot add reservations, place holds, restore bookings or assign replacement units for later days. The member page shows a banner and keeps later days in view with no open times. |
 | `moved` | `false` | `true` | Members cannot make any new reservation. The member page only says "We moved", with the link, plus "My reservations here" for someone who still has one. |
 
 The server enforces the cutoff for rooms, whiteboards and TVs, including special
@@ -60,9 +60,9 @@ For a switch on day T (example: Monday, January 11, 2027):
 | By the end of T minus 4 | `lastDay` = the day **before** T | `lastDay: '2027-01-10'`, live before midnight on Thursday, January 7 |
 | On T | `moved: true` (leave `lastDay` as it is) | |
 
-- Day T opens for members here at midnight at the start of T minus 3, so `lastDay`
-  must be live before then. Turning it on earlier is safe: it only shows the banner
-  sooner.
+- The usual booking window opens day T at midnight at the start of T minus 3.
+  Check `SPECIAL_DAYS` for any day T or later that opens sooner. Release
+  `lastDay` before the first of those days opens for reservations.
 - lvz.app's "first day to book here" must be T itself (`2027-01-11` in the example),
   or a day could be open in both. Both are dates on the Las Vegas clock. See
   [lvzion-official#141](https://github.com/lovelaceaml-hub/lvzion-official/pull/141).
