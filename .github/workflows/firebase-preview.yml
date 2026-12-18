@@ -1,7 +1,8 @@
 # Preview: manually run this workflow only when a visible UI change needs
 # a user-facing review. Its Firebase Hosting channel expires after 7 days.
 # It never touches the live site, Functions, Firestore rules or indexes.
-# The full test suites run only when full_suite_approved is ticked.
+# The fast tests always run first; the browser suite runs only when
+# full_suite_approved is ticked.
 name: Firebase preview
 
 on:
@@ -13,7 +14,7 @@ on:
         type: boolean
         default: false
       full_suite_approved:
-        description: "Run the full test suites too. Tick only when Anthony approved them for this run"
+        description: "Also run the browser suite. Tick only when Anthony approved it for this run"
         type: boolean
         default: false
 
@@ -55,16 +56,15 @@ jobs:
           if [ "$FULL_SUITE_APPROVED" = "true" ]; then
             echo "### Full test suites: approved for this run, and they must pass first" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "::warning title=Full test suites NOT RUN::This preview was not checked by the booking and database tests or the browser tests. Passing here does not mean those tests pass."
+            echo "::warning title=Browser test suite NOT RUN::This preview was checked by the fast booking and database tests, but not by the browser tests. Passing here does not mean the browser tests pass."
             {
-              echo "### Full test suites: NOT RUN"
+              echo "### Browser test suite: NOT RUN"
               echo ""
-              echo "This preview was not checked by the booking and database tests or the browser tests. Passing here does not mean those tests pass."
+              echo "This preview was checked by the fast booking and database tests, but not by the browser tests. Passing here does not mean the browser tests pass."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: "Pre-release checks: rules tests"
-        if: inputs.full_suite_approved
+      - name: "Pre-release checks: fast tests (rules, database actions, endpoints)"
         run: npm test
 
       - name: "Pre-release checks: browser tests (fictional data, fake Firebase)"

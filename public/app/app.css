@@ -164,6 +164,45 @@ body { overflow: hidden; }
 .date-button[aria-pressed="true"] .date-week { color: var(--on-primary); font-weight: 600; }
 .date-button[aria-pressed="true"] .date-dot { background: var(--on-primary); }
 
+/* Booking is moving to lvz.app: one line above the days, all of it the link. */
+.handover {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--note-line);
+  border-radius: 14px;
+  background: var(--note);
+  color: var(--note-ink);
+  font-size: 13px;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.handover b { text-decoration: underline; text-underline-offset: 3px; }
+.handover-arrow { font-size: 18px; line-height: 1; }
+#hint a { color: var(--primary-dark); font-weight: 600; }
+
+/* The page once booking has moved. */
+.moved {
+  grid-column: 1 / -1;
+  align-self: start;
+  justify-self: center;
+  width: min(420px, 100%);
+  margin: 24px auto 0;
+  padding: 32px 24px 24px;
+  border-radius: 30px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.moved h2 { font: 400 32px/1.15 var(--serif); letter-spacing: -0.03em; }
+.moved p { margin: 10px 0 22px; color: var(--muted); font-size: 15px; }
+.moved .primary { text-decoration: none; }
+.moved .text-button { width: 100%; margin-top: 8px; }
+
 .board {
   position: relative;
   flex: 1;
@@ -509,6 +548,8 @@ body.sheet-open { overflow: hidden; }
   .type-button { white-space: nowrap; }
   .type-button { min-height: 32px; border-radius: 11px; }
   .day-picker { gap: 6px; margin: 0 0 10px; }
+  .handover { margin: 0 4px 10px; }
+  .moved { order: 1; }
   .day-step { width: 28px; height: 28px; }
   .dates { gap: 6px; }
   .date-button { flex-basis: calc((100% - 18px) / 4); min-width: 58px; min-height: 42px; border-radius: 12px; }

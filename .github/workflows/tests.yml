@@ -1,15 +1,19 @@
-# Tests: every full test suite. It runs only when started by hand from the Actions
-# tab with full_suite_approved ticked, and only when Anthony approved that exact
-# run. It never starts on its own and it deploys nothing and uses no secrets.
-# The automatic pull request check is "Focused checks" (focused-checks.yml).
-# The Firestore rules test needs the emulator, so it runs in its own job.
+# Tests. The fast suite (rules, database actions, endpoints, guard, release
+# checker) runs by itself on every pull request and every push to main, and on
+# any manual run. The slow suites (App, Admin and TV in a real browser, and the
+# Firestore rules on the emulator) run only when started by hand from the
+# Actions tab with full_suite_approved ticked, and only when Anthony approved
+# that exact run. It deploys nothing and uses no secrets.
 name: Tests
 
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       full_suite_approved:
-        description: "Run the full test suites. Tick only when Anthony approved them for this run"
+        description: "Also run the slow suites (browser, emulator). Tick only when Anthony approved them for this run"
         type: boolean
         default: false
 
@@ -21,19 +25,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  not-approved:
-    # A green run with every job skipped would look like a pass, so this fails.
-    if: ${{ !inputs.full_suite_approved }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: Nothing was tested
-        run: |
-          echo "::error::Nothing was tested. Tick full_suite_approved to run the full test suites."
-          exit 1
-
-  rules-and-browser:
-    if: inputs.full_suite_approved
+  fast:
+    name: Fast tests (rules, database actions, endpoints, release checker)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -47,18 +40,28 @@ jobs:
         run: |
           npm ci
           npm ci --prefix functions
-      - name: Install the Chromium browser for the tests
-        run: npx playwright install --with-deps chromium
       - name: Rules, database actions, endpoints and browser/server agreement
         run: npm test
-      - name: App, Admin and TV in a real browser (fictional data, fake Firebase)
-        run: npm run test:browser
-
+      - name: Install Chromium (the release checker opens pages in it)
+        run: npx playwright install --with-deps chromium
       - name: Read-only release checker against loopback fixtures
         run: npm run test:release-check
+      - name: App, Admin and TV in a real browser (slow suite, approval only)
+        if: github.event_name == 'workflow_dispatch' && inputs.full_suite_approved
+        run: npm run test:browser
+      - name: Say which suites ran
+        if: always()
+        env:
+          FULL_SUITE_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.full_suite_approved }}
+        run: |
+          if [ "$FULL_SUITE_APPROVED" = "true" ]; then
+            echo "### Fast tests and the approved slow suites ran (check each step's result)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Fast tests scheduled (check each step); browser and emulator suites NOT RUN (they need full_suite_approved)" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   firestore-rules:
-    if: inputs.full_suite_approved
+    if: github.event_name == 'workflow_dispatch' && inputs.full_suite_approved
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

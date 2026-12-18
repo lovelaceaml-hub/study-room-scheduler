@@ -11,6 +11,7 @@ import { createSheet } from './sheet.js';
 import { createSteps, PASSED, INLINE_ERROR_STEPS } from './booking-steps.js';
 import { connectionBanner } from './parts.js';
 import { detailLabel, placeLabel } from './text.js';
+import { canReserveOn } from './handover.js';
 import { ICONS } from './icons.js';
 import { announce } from './announce.js';
 
@@ -44,7 +45,7 @@ export function createBookingSheet({ getState, onShow, onOpenMine }) {
 
   const state = () => getState();
   const config = () => state().config;
-  const day = () => state().days.find(item => item.date === draft.date) || null;
+  const day = () => state().days.find(item => item.date === draft.date && canReserveOn(state(), item.date)) || null;
   const rows = () => state().bookings.filter(row => row.type === draft.type);
   // A Force override adds a warning step after the confirmation.
   const steps = () => (draft.fixed ? ['purpose', 'end', 'names', 'confirm']
@@ -69,8 +70,9 @@ export function createBookingSheet({ getState, onShow, onOpenMine }) {
       return;
     }
     const current = state();
-    if (!canBook(current) || !current.days.length) return;
-    const date = current.days.some(item => item.date === preset.date) ? preset.date : current.days[0].date;
+    const openDays = current.days.filter(item => canReserveOn(current, item.date));
+    if (!canBook(current) || !openDays.length) return;
+    const date = openDays.some(item => item.date === preset.date) ? preset.date : openDays[0].date;
     const type = Object.hasOwn(current.config.resources, preset.type ?? '') ? preset.type : null;
     const fixed = Boolean(type && preset.unit);
     draft = {

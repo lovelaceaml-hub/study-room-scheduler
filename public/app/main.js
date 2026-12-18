@@ -7,9 +7,10 @@ import { subscribe, refresh, canBook } from './store.js';
 import { createBookingSheet } from './booking.js';
 import { createDetailsSheet } from './details.js';
 import { createMineSheet } from './mine.js';
-import { purposeLabel, unitLabel, connectionText, ACTION_LABELS, HOLD } from './text.js';
+import { purposeLabel, unitLabel, connectionText, reservationActions, ACTION_LABELS, HOLD } from './text.js';
 import { ICONS } from './icons.js';
 import { announce } from './announce.js';
+import { isMoved, canReserveOn, bannerHtml, elsewhereHtml, movedHtml } from './handover.js';
 import { paint } from '../shared/dom.js';
 
 redirectOldLinks();
@@ -49,10 +50,21 @@ function render() {
   const { config, days } = state;
   const ready = canBook(state);
   $('#status-pill').textContent = { connecting: 'Connecting', live: 'Live', demo: 'Demo', offline: 'Offline', error: 'Not connected', slow: 'Not connected', outdated: 'Out of date' }[state.status];
-  $('#reserve').disabled = !ready || !days.length;
+  $('#reserve').disabled = !ready || !days.length || !canReserveOn(state, view.date);
   paint($('#notice'), noticeHtml());
   paint($('#mine-link'), avatarHtml());
   if (!config) return;
+
+  // Nothing but "We moved" once booking has moved to lvz.app.
+  const moved = isMoved(state);
+  document.querySelectorAll('.schedule, .sidebar, #types, #status-pill, #mine-link').forEach(part => { part.hidden = moved; });
+  $('#moved').hidden = !moved;
+  if (moved) {
+    const active = state.mine.map(item => reservationActions(config, item)).some(item => item.active && !item.ended);
+    paint($('#moved'), movedHtml(state, active));
+    return;
+  }
+  paint($('#handover'), bannerHtml(state));
 
   const today = nowIn(config.timeZone).date;
   paint($('#dates'), days.map(day => dateCard(day.date, today)).join(''));
@@ -66,12 +78,13 @@ function render() {
   const day = days.find(item => item.date === view.date);
   // The day is shown by the chosen day card; screen readers hear it with the schedule.
   $('.board').setAttribute('aria-label', day ? `Schedule for ${formatDay(day.date)}` : 'Day schedule');
-  $('#hint').textContent = ready && day && !hasTimeLeft(day) ? 'No more open times on this day.' : '';
+  const here = Boolean(day) && canReserveOn(state, day.date);
+  paint($('#hint'), day && !here ? elsewhereHtml(state) : ready && day && !hasTimeLeft(day) ? 'No more open times on this day.' : '');
   if (!lastGrid || lastGrid.config !== config || lastGrid.days !== days || lastGrid.bookings !== state.bookings
-      || lastGrid.date !== view.date || lastGrid.type !== view.type || lastGrid.ready !== ready
+      || lastGrid.date !== view.date || lastGrid.type !== view.type || lastGrid.ready !== ready || lastGrid.here !== here
       || lastGrid.highlight !== view.highlight) {
     paint($('#grid'), gridHtml());
-    lastGrid = { config, days, bookings: state.bookings, date: view.date, type: view.type, ready, highlight: view.highlight };
+    lastGrid = { config, days, bookings: state.bookings, date: view.date, type: view.type, ready, here, highlight: view.highlight };
   }
   placeNowLine();
   paint($('#legend'), legendHtml());
@@ -143,14 +156,14 @@ function hasTimeLeft(day) {
 // opens on the next one.
 function defaultDate() {
   if (!state.config) return state.days[0]?.date || null;
-  return (state.days.find(hasTimeLeft) || state.days[0])?.date || null;
+  return (state.days.find(day => hasTimeLeft(day) && canReserveOn(state, day.date)) || state.days[0])?.date || null;
 }
 
 function gridHtml() {
   const { config, days, bookings } = state;
   const day = days.find(item => item.date === view.date);
   if (!day) return '';
-  const ready = canBook(state);
+  const ready = canBook(state) && canReserveOn(state, day.date);
   const earliest = earliestBookableStart(config, day.date);
   const units = unitsOf(config, view.type);
   const open = toMinutes(config.open);
@@ -271,6 +284,11 @@ $('#notice').addEventListener('click', event => {
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (action === 'retry') refresh();
   else if (action === 'reload') location.reload();
+});
+
+// "My reservations here" on the "We moved" page.
+$('#moved').addEventListener('click', event => {
+  if (event.target.closest('[data-action="mine"]')) mine.open();
 });
 
 // The day and kind on screen are the ones being reserved.

@@ -4,7 +4,7 @@
 // strings and all times are 'HH:MM' strings on the church's local clock.
 
 const {
-  TIME_ZONE, OPEN, CLOSE, SLOT_MINUTES, BOOKING_WINDOW_DAYS, WEEKLY_DAYS, SPECIAL_DAYS
+  TIME_ZONE, OPEN, CLOSE, SLOT_MINUTES, BOOKING_WINDOW_DAYS, WEEKLY_DAYS, SPECIAL_DAYS, HANDOVER
 } = require('./config');
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -124,6 +124,25 @@ function dayInfo(date) {
   return { date, scheduled: services !== null, services: services || [] };
 }
 
+// '2026-10-05' -> 'Monday, October 5'
+function dayLabel(date) {
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T12:00:00Z`));
+}
+
+// The last reservation date applies to both members and Admin.
+function handoverDateError(date) {
+  const { lastDay, name } = HANDOVER;
+  if (lastDay && date > lastDay) return `From ${dayLabel(addDays(lastDay, 1))}, book study rooms at ${name}.`;
+  return null;
+}
+
+// Only member booking closes completely when the site has moved.
+function handoverError(date) {
+  const { moved, name } = HANDOVER;
+  if (moved) return `Study room booking has moved to ${name}. Reserve there instead.`;
+  return handoverDateError(date);
+}
+
 // Why a reservation time is not allowed, or null when it is.
 function timeError(date, start, end, now = new Date()) {
   const from = toMinutes(start);
@@ -182,6 +201,8 @@ module.exports = {
   lobbyDates,
   dayInfo,
   timeError,
+  handoverDateError,
+  handoverError,
   earlierEnds,
   earlyEnds,
   earlyEndError

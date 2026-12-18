@@ -59,16 +59,20 @@ a change there plus a Functions deploy is the whole change. The sample rules in
 `public/shared/demo.js` must match; `npm test` fails if they don't, and it also checks that
 config.js itself makes sense (real dates, services on the grid, and so on).
 
+`HANDOVER` in the same file moves booking to lvz.app. It sets the last day for new and
+restored reservations here, and controls the member "We moved" page. Both are off; [the handoff](docs/HANDOFF.md#moving-study-room-booking-to-lvzapp-built-both-settings-off)
+says how to switch each on and off. The sample rules do not need a copy.
+
 ## Code
 
 ```
 public/            the website (Firebase Hosting)
   index.html       member app
   app/             member app: main.js (schedule), booking.js and booking-steps.js (the booking
-                   sheet and what each step shows), details.js, mine.js, sheet.js (the sheet
-                   itself), parts.js (markup the sheets share), text.js (labels and sentences),
-                   icons.js, announce.js (screen-reader messages), store.js (data),
-                   demo-backend.js (stands in for the server with ?demo=1)
+                   sheet and what each step shows), details.js, mine.js, handover.js (the move
+                   to lvz.app), sheet.js (the sheet itself), parts.js (markup the sheets share),
+                   text.js (labels and sentences), icons.js, announce.js (screen-reader messages),
+                   store.js (data), demo-backend.js (stands in for the server with ?demo=1)
   admin/           Admin page: admin.js, records.js (what it reads from each reservation),
                    session.js (PIN, lock and session timing)
   tv.html, tv/     lobby TV: tv.js, status.js (each room's "In use", "Free until" line)
@@ -115,14 +119,15 @@ check that two people can never get the same unit. Tests that depend on the date
 fixed clock (the browser tests on Saturday, October 3, 2026, 9:00 AM in Los Angeles; the
 server tests on the Thursday before), so they pass on any day and at any hour.
 
-Full test suites run only with Anthony's approval for that exact run. On GitHub they are the
-**Tests** workflow: Actions tab, Run workflow, tick `full_suite_approved`. Left unticked, it
-stops with "Nothing was tested". Nothing starts them by itself.
+The fast tests (`npm test` and the release checker: rules, booking and database actions,
+endpoints) run by themselves in the **Tests** workflow on every pull request and every push
+to `main`. Every release and preview runs `npm test`; the site release also runs the release
+checker. The slow suites (the browser tests and the Firestore rules on the emulator) run only
+with Anthony's approval for that exact run: Actions tab, **Tests**, Run workflow, tick
+`full_suite_approved`.
 
-The only automatic check is **Focused checks**, on pull requests that change more than documents:
-the deploy-guard self-test, the backend guard test and a syntax check of every JavaScript file.
-It does not test booking, the pages or the database, so a pull request can pass it and still
-have a bug in those.
+**Focused checks** also runs on pull requests that change more than documents: the
+deploy-guard self-test, the backend guard test and a syntax check of every JavaScript file.
 
 ## Looking at live data
 
@@ -134,21 +139,18 @@ have a bug in those.
 ## Releasing
 
 All three workflows below have a `full_suite_approved` box, off by default. Tick it only when
-Anthony approved the full suites for that run; a request to release is not that approval. When
-ticked, the suites must pass before anything is published. When unticked, they are skipped, and
-the run's summary says "Full test suites: NOT RUN".
+Anthony approved the slow suite for that run; a request to release is not that approval. When
+ticked, the browser suite (site and preview) or emulator suite (backend) must pass before
+anything is published. When unticked, the run's summary says that suite was not run.
 
 What an unticked release gives up:
 
-- **Site release:** nothing checks the booking rules or tests the app, Admin and TV pages by
-  using them. Still checked: the deploy guard, the release checker, and a read-only look at the
-  one-day preview before publishing and at the live site after. A bad release can be rolled back
-  in the Firebase console.
-- **Backend release:** nothing checks the booking rules, double-booking protection, the database
-  actions or the endpoints, and a rules release gets no check that browsers stay locked out of the
-  database. Still checked: the deploy guard, and the deploy tool loading the code before it uploads. There is no preview
-  and no one-click undo, so a bad Function reaches members at once. This is the riskier one to
-  leave unticked.
+- **Site release:** the app, Admin and TV pages are not tested by using them in a browser.
+  The fast tests, deploy guard, release checker and read-only preview and live checks still run.
+  A bad release can be rolled back in the Firebase console.
+- **Backend release:** a rules release gets no emulator check that browsers stay locked out of
+  the database. The fast tests and deploy guard still run. There is no preview and no one-click
+  undo, so a bad Function reaches members at once.
 
 The **Firebase preview** workflow is manual-only. Run it when a visible UI
 change needs a user-facing review. Its preview lasts seven days and uses the
@@ -166,9 +168,9 @@ workflow; only when Anthony says to release):
   are accepted, and each is deployed by name, so CI never deletes a function.
 - `rules`: tick to also release `firestore.rules`.
 - `confirm`: type `RELEASE`.
-- `full_suite_approved`: tick only when Anthony approved the tests for this run.
+- `full_suite_approved`: tick only when Anthony approved the emulator tests for this run.
 
-When ticked, it runs `npm test` and the rules emulator tests first. Either way it then signs in
+It always runs `npm test` first, and the rules emulator tests too when ticked. It then signs in
 to Google without a key
 (Workload Identity Federation: Google gives the token only to that workflow file, started by
 hand, on `main`) and deploys through `.github/scripts/deploy-guard.sh`. A first run with

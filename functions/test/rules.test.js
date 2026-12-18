@@ -591,4 +591,9 @@ test('the config check catches each kind of mistake', () => {
   assert.match(broken({ PURPOSES: { ...config.PURPOSES, other: { ...config.PURPOSES.other, canTake: ['contact'] } } })[0], /only take lower purposes/);
   assert.match(broken({ PURPOSES: { ...config.PURPOSES, contact: { ...config.PURPOSES.contact, canTake: ['contact'] } } })[0], /only take lower purposes/);
   assert.match(broken({ PURPOSES: { ...config.PURPOSES, other: { ...config.PURPOSES.other, detailMax: 0 } } })[0], /detailMax/);
+  const handover = changes => broken({ HANDOVER: { ...config.HANDOVER, ...changes } });
+  assert.deepEqual(handover({ lastDay: '2027-01-10', moved: true }), []);
+  for (const lastDay of ['2027-1-10', '2027-02-30', 'Sunday', null]) assert.match(handover({ lastDay })[0], /lastDay must be a real date/, String(lastDay));
+  assert.match(handover({ moved: 'yes' })[0], /moved must be true or false/);
+  assert.match(handover({ url: 'lvz.app' })[0], /https url/);
 });

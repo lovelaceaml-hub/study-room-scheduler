@@ -7,6 +7,7 @@ import { cancel, endEarly, refresh } from './store.js';
 import { createSheet } from './sheet.js';
 import { statusLabel, purposeLabel, placeLabel, noticeText, reservationActions } from './text.js';
 import { summaryHtml as summaryList, disabledAttr, connectionBanner } from './parts.js';
+import { canReserveOn } from './handover.js';
 import { ICONS } from './icons.js';
 import { announce } from './announce.js';
 
@@ -131,7 +132,7 @@ export function createMineSheet({ getState, onReserve }) {
     const all = getState().mine.slice().sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
     if (!all.length) {
       return heading('My reservations', 'Reservations you make on this device show up here.')
-        + `<button type="button" class="primary" data-action="reserve" data-key="reserve"${disabled()}>Reserve</button>`;
+        + (getState().days.some(day => canReserveOn(getState(), day.date)) ? `<button type="button" class="primary" data-action="reserve" data-key="reserve"${disabled()}>Reserve</button>` : '');
     }
     const active = [];
     const finished = [];
@@ -152,7 +153,7 @@ export function createMineSheet({ getState, onReserve }) {
     const purpose = purposeLabel(config(), item.purpose);
     const meta = `${placeLabel(config(), item.type, item.unit)} · ${item.reservedFor ? `${purpose}: ${item.reservedFor}` : purpose}`;
     const actions = [
-      item.status === 'overridden' ? `<button type="button" class="secondary" data-action="reserve" data-date="${esc(item.date)}" data-type="${esc(item.type)}" data-key="reserve-${esc(item.id)}"${disabled()}>Reserve another time</button>` : '',
+      item.status === 'overridden' && canReserveOn(getState(), item.date) ? `<button type="button" class="secondary" data-action="reserve" data-date="${esc(item.date)}" data-type="${esc(item.type)}" data-key="reserve-${esc(item.id)}"${disabled()}>Reserve another time</button>` : '',
       earlyEnds.length ? `<button type="button" class="secondary" data-action="end" data-id="${esc(item.id)}" data-key="end-${esc(item.id)}"${disabled()}>End early</button>` : '',
       canCancel ? `<button type="button" class="secondary danger" data-action="cancel" data-id="${esc(item.id)}" data-key="cancel-${esc(item.id)}"${disabled()}>Cancel</button>` : ''
     ].filter(Boolean).join('');

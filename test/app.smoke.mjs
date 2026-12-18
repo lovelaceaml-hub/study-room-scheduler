@@ -1066,3 +1066,105 @@ test('after a lost answer, editing the name and confirming again books once', as
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+// ---------- Moving to lvz.app ----------
+
+const LVZ = { name: 'lvz.app', url: 'https://lvz.app/modules/study-rooms' };
+const handoverTo = changes => ({ ...schedule(), handover: { lastDay: null, moved: false, ...LVZ, ...changes } });
+const MONDAY = '2026-10-05';
+
+test('with the move switched off, the page says nothing about lvz.app', async () => {
+  const { page, errors, context } = await openApp();
+  assert.equal(await page.locator('body').innerText().then(text => text.includes('lvz.app')), false);
+  assert.equal(await page.locator('.handover').count(), 0);
+  assert.equal(await page.locator('#moved').isVisible(), false);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('with a last day, a banner links to lvz.app and only later days stop offering times', async () => {
+  // DAY is Tuesday, the day after the last one; it holds my reservation.
+  const { page, errors, context } = await openApp('', { fixture: handoverTo({ lastDay: MONDAY }), day: MONDAY });
+  const banner = page.getByRole('link', { name: 'From Tuesday, Oct 6, book study rooms at lvz.app' });
+  assert.equal(await banner.getAttribute('href'), LVZ.url);
+  assert.ok((await banner.boundingBox()).height >= 44, 'easy to tap');
+  assert.ok(await page.locator('.open-slot').count() > 0, 'the last day still offers times');
+  assert.equal(await page.locator('#reserve').isEnabled(), true);
+  assert.equal(await page.locator('#hint').textContent(), '');
+
+  await page.locator(`[data-date="${DAY}"]`).click();
+  assert.equal(await page.locator('.open-slot').count(), 0, 'the day after offers none');
+  assert.equal(await page.locator('#reserve').isDisabled(), true);
+  assert.equal(await page.locator('#hint').textContent(), 'Book this day at lvz.app.');
+  assert.equal(await page.locator('#hint a').getAttribute('href'), LVZ.url);
+  await page.getByRole('button', { name: /^Avery, Other, Room 3/ }).click();
+  assert.equal(await page.locator('#details-sheet').getByRole('button', { name: 'Force override' }).count(), 0);
+  await page.keyboard.press('Escape');
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.equal(await fitsWidth(page), true, `no sideways scroll at ${width}px`);
+  }
+  assert.deepEqual(await seriousAxe(page, 'body', 'last day'), []);
+
+  // My reservation on a later day can still be ended early and cancelled, but
+  // the replaced one there is not offered another time.
+  await page.locator('#mine-link').click();
+  const mine = page.locator('#mine-sheet');
+  assert.equal(await mine.getByRole('button', { name: 'End early' }).isEnabled(), true);
+  assert.equal(await mine.getByRole('button', { name: 'Reserve another time' }).count(), 0);
+  await mine.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await mine.getByRole('button', { name: 'Yes, cancel it' }).click();
+  await page.waitForFunction(() => window.__calls.some(call => call.name === 'memberCancelBooking'));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('a booking sheet left open on a day that closes meanwhile cannot be sent', async () => {
+  const { page, sheet, context } = await openApp();
+  await tapToConfirm(page, sheet, 'Room 1', '1:00 PM');
+  await page.evaluate(handover => { window.__state.handover = handover; }, { lastDay: MONDAY, moved: false, ...LVZ });
+  await page.clock.fastForward(30000);
+  await sheet.getByText('This day is no longer open for reservations.').waitFor();
+  await sheet.getByRole('button', { name: 'Confirm reservation' }).click();
+  assert.equal((await calls(page, 'memberSubmitBooking')).length, 0);
+  await context.close();
+});
+
+test('after the last day, the banner says to book at lvz.app now', async () => {
+  const { page, context } = await newPage(harness.browser, { backend: backend(handoverTo({ lastDay: '2026-10-02' })) });
+  await page.goto(`${harness.base}/`);
+  await page.getByRole('link', { name: 'Book study rooms at lvz.app', exact: true }).waitFor();
+  assert.equal(await page.locator('#reserve').isDisabled(), true);
+  assert.equal(await page.locator('.open-slot').count(), 0);
+  await context.close();
+});
+
+test('once moved, the page is only "We moved", and switching it off brings the schedule back', async () => {
+  const { page, errors, context } = await newPage(harness.browser, { backend: backend(handoverTo({ moved: true })) });
+  await page.goto(`${harness.base}/`);
+  await page.getByRole('heading', { name: 'We moved' }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Go to lvz.app' }).getAttribute('href'), LVZ.url);
+  for (const gone of ['.schedule', '#reserve', '#types', '#mine-link']) assert.equal(await page.locator(gone).isVisible(), false, gone);
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.equal(await fitsWidth(page), true, `no sideways scroll at ${width}px`);
+  }
+  assert.deepEqual(await seriousAxe(page, 'body', 'moved'), []);
+
+  // This device still has a reservation, so it can still be cancelled.
+  await page.getByRole('button', { name: 'My reservations here' }).click();
+  assert.equal(await page.locator('#mine-sheet').getByRole('button', { name: 'Cancel', exact: true }).isEnabled(), true);
+  await page.keyboard.press('Escape');
+
+  await page.evaluate(() => { window.__state.mine = []; });
+  await page.clock.fastForward(30000);
+  await page.getByRole('button', { name: 'My reservations here' }).waitFor({ state: 'detached' });
+
+  await page.evaluate(() => { window.__state.handover = null; });
+  await page.clock.fastForward(30000);
+  await page.locator('#reserve:not([disabled])').waitFor();
+  assert.equal(await page.locator('#moved').isVisible(), false);
+  assert.ok(await page.locator('.open-slot').count() > 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

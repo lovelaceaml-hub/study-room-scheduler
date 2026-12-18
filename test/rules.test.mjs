@@ -30,7 +30,11 @@ const saturdayAt = time => new Date(`2026-10-03T${time}:00-07:00`);
 
 // Every test here runs on Saturday morning, before opening, unless it says
 // otherwise, so nothing depends on the real date.
-before(() => mock.timers.enable({ apis: ['Date'], now: saturdayAt('09:00') }));
+before(() => {
+  mock.timers.enable({ apis: ['Date'], now: saturdayAt('09:00') });
+  // As if the move to lvz.app were not switched on, whatever config.js says.
+  Object.assign(serverConfig.HANDOVER, { lastDay: '', moved: false });
+});
 after(() => mock.timers.reset());
 
 function row(unit, start, end, purpose = 'other', date = SATURDAY.date) {

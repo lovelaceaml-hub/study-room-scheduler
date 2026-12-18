@@ -125,6 +125,132 @@ test('one device may make any number of reservations, on one day and in a row', 
   assert.equal(mine.length, starts.length + 1);
 });
 
+// ---------- Moving to lvz.app (HANDOVER in config.js) ----------
+
+const SUNDAY = '2026-10-04';
+const handover = changes => Object.assign(config.HANDOVER, changes);
+const adminBooking = (sessionToken, data) => run('adminBookingAction', 'admin-device', { sessionToken, ...data });
+const adminAdds = (token, date, fields = {}) => adminBooking(token, {
+  action: 'add',
+  booking: {
+    date, start: '16:00', end: '17:00', name: 'Brother Sam Sample', purpose: 'other',
+    reservedFor: 'Study', assignments: { room: 'room-4' }, ...fields
+  }
+});
+const adminRestores = (token, bookingId, assignments = { room: 'room-3' }) => adminBooking(token, {
+  action: 'restore', bookingId, assignments
+});
+
+test('with both settings off, members book every open day and the page is told nothing', async () => {
+  for (const date of ['2026-10-01', '2026-10-02', SATURDAY, SUNDAY]) {
+    assert.equal((await run('memberSubmitBooking', 'device-a', { ...member, date })).unit, 'room-1', date);
+  }
+  assert.equal((await run('memberSchedule', 'device-a')).handover, null);
+});
+
+test('with a last day, members book through that day and not after it', async () => {
+  handover({ lastDay: SATURDAY });
+  const refusal = { code: 'invalid-argument', message: 'From Sunday, October 4, book study rooms at lvz.app.' };
+  await run('memberSubmitBooking', 'device-a', { ...member, date: '2026-10-02' });
+  assert.equal((await run('memberSubmitBooking', 'device-a', member)).unit, 'room-1', 'the last day itself');
+  seedBooking(db, 'theirs', { date: SUNDAY, assignments: { room: 'room-2' } });
+  const before = db.all('bookings').length;
+  const later = { ...member, date: SUNDAY };
+  await assert.rejects(run('memberSubmitBooking', 'device-a', later), refusal);
+  await assert.rejects(run('memberSubmitBooking', 'device-a', { ...later, resourceType: 'tv' }), refusal, 'TVs and whiteboards too');
+  await assert.rejects(run('memberSubmitBooking', 'device-a', { ...later, purpose: 'contact', requestedUnit: 'room-2', takeoverUnit: 'room-2', forceOverride: true }),
+    refusal, 'nor with a Force override');
+  assert.equal(db.all('bookings').length, before, 'nothing was saved');
+  const view = await run('memberSchedule', 'device-a');
+  assert.deepEqual(view.handover, { lastDay: SATURDAY, moved: false, name: 'lvz.app', url: 'https://lvz.app/modules/study-rooms' });
+  assert.deepEqual(view.days.map(day => day.date), ['2026-10-01', '2026-10-02', SATURDAY, SUNDAY], 'later days stay in view');
+});
+
+test('Admin can add and restore through the last day, but cannot add, hold, restore or assign units later', async () => {
+  handover({ lastDay: SATURDAY });
+  const special = '2026-10-10';
+  config.SPECIAL_DAYS.push({ date: special, opens: '2026-10-01', services: [] });
+  const token = await signIn();
+  const cutoff = { code: 'failed-precondition', message: 'From Sunday, October 4, book study rooms at lvz.app.' };
+
+  for (const date of ['2026-10-02', SATURDAY]) {
+    const added = await adminAdds(token, date);
+    assert.equal(db.read('bookings', added.id).date, date);
+    await adminBooking(token, { action: 'cancel', bookingId: added.id });
+    await adminRestores(token, added.id);
+    assert.equal(db.read('bookings', added.id).status, 'approved');
+  }
+  seedBooking(db, 'cancelled', { date: SUNDAY, status: 'cancelled', assignments: { room: 'room-1' } });
+  seedBooking(db, 'overridden', { date: SUNDAY, status: 'overridden' });
+  seedBooking(db, 'partial', { date: special, needs: { room: true, tv: true }, assignments: { tv: 'tv-1' } });
+  db.seed('privateBookingNotes', 'cancelled', { note: 'Existing note' });
+  const bookingState = () => ({ bookings: db.all('bookings'), notes: db.all('privateBookingNotes') });
+  const before = bookingState();
+  await assert.rejects(adminAdds(token, SUNDAY, { note: 'Do not save this' }), cutoff);
+  await assert.rejects(adminAdds(token, special, { purpose: 'blocked', assignments: { tv: 'tv-1', whiteboard: 'wb-1' } }), cutoff);
+  for (const id of ['cancelled', 'overridden', 'partial']) {
+    await assert.rejects(adminRestores(token, id), cutoff);
+  }
+  assert.deepEqual(bookingState(), before);
+
+  const shortened = await adminBooking(token, { action: 'end-early', bookingId: 'partial', end: '11:30' });
+  assert.equal(shortened.end, '11:30');
+  assert.equal((await adminBooking(token, { action: 'cancel', bookingId: 'partial' })).ok, true);
+  assert.equal(db.read('bookings', 'partial').status, 'cancelled');
+  const view = await run('adminSchedule', 'admin-device', { sessionToken: token });
+  assert.ok(view.days.some(day => day.date === special), 'Admin can still see the special opening');
+});
+
+test('once the last day is over, members are still refused', async () => {
+  handover({ lastDay: '2026-09-30' });
+  await assert.rejects(run('memberSubmitBooking', 'device-a', { ...member, date: '2026-10-01' }),
+    { code: 'invalid-argument', message: 'From Thursday, October 1, book study rooms at lvz.app.' });
+});
+
+test('once moved, members cannot book and Admin still follows the last day until it is cleared', async () => {
+  seedBooking(db, 'theirs', { assignments: { room: 'room-1' } });
+  const lobby = (await fetchLobby()).body;
+  const stored = JSON.stringify(db.all('bookings'));
+  handover({ lastDay: SATURDAY, moved: true });
+  for (const date of ['2026-10-01', SATURDAY, SUNDAY]) {
+    await assert.rejects(run('memberSubmitBooking', 'device-a', { ...member, date }),
+      { code: 'invalid-argument', message: 'Study room booking has moved to lvz.app. Reserve there instead.' }, date);
+  }
+  assert.equal(JSON.stringify(db.all('bookings')), stored);
+  assert.deepEqual((await fetchLobby()).body, lobby, 'the public feed is exactly the same');
+  assert.equal((await run('memberSchedule', 'device-a')).handover.moved, true);
+  const token = await signIn();
+  const cutoff = { code: 'failed-precondition', message: 'From Sunday, October 4, book study rooms at lvz.app.' };
+  await assert.rejects(adminAdds(token, SUNDAY), cutoff);
+  seedBooking(db, 'cancelled-later', { date: SUNDAY, status: 'cancelled', assignments: { room: 'room-2' } });
+  await assert.rejects(adminRestores(token, 'cancelled-later'), cutoff);
+
+  handover({ lastDay: '' });
+  const added = await adminAdds(token, SUNDAY);
+  assert.equal(db.read('bookings', added.id).date, SUNDAY);
+  assert.equal((await adminRestores(token, 'cancelled-later')).ok, true);
+  assert.equal(db.read('bookings', 'cancelled-later').status, 'approved');
+  await assert.rejects(run('memberSubmitBooking', 'device-a', { ...member, date: SUNDAY }),
+    { code: 'invalid-argument', message: 'Study room booking has moved to lvz.app. Reserve there instead.' });
+
+  handover({ moved: false });
+  assert.equal((await run('memberSubmitBooking', 'device-a', { ...member, date: SUNDAY })).unit, 'room-1', 'switched off again, members book as before');
+});
+
+test('with either setting on, members still cancel, end early and get a lost answer again', async () => {
+  for (const on of [{ lastDay: '2026-10-02', moved: false }, { lastDay: '', moved: true }]) {
+    db.clear();
+    handover({ lastDay: '', moved: false });
+    const request = { ...member, end: '12:30', requestId: 'handover-0123456789' };
+    const booked = await run('memberSubmitBooking', 'device-a', request);
+    handover(on);
+    assert.deepEqual(await run('memberSubmitBooking', 'device-a', request), { ...booked, repeated: true });
+    assert.deepEqual(await run('memberEndBookingEarly', 'device-a', { bookingId: booked.id, end: '12:00' }), { end: '12:00' });
+    assert.deepEqual(await run('memberCancelBooking', 'device-a', { bookingId: booked.id }), { ok: true });
+    assert.equal((await run('memberSchedule', 'device-a')).mine[0].status, 'cancelled');
+  }
+});
+
 // ---------- Lobby TV ----------
 
 test('the lobby gets public rows only, with CORS and caching', async () => {
