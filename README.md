@@ -4,14 +4,10 @@ Members reserve study rooms, whiteboards and TVs; the lobby TV shows the day's r
 
 ## Quick links
 
-- **Website:** [Reservations](https://lvrooms.web.app), [Lobby TV](https://lvrooms.web.app/tv.html), [Admin](https://lvrooms.web.app/admin/).
-- **Status:** Live. The Hosting release workflow now checks a temporary one-day preview before production and checks production after release. Latest release: Functions [run 43482232299](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/43482232299) and Hosting [run 43482741615](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/43482741615) (2026-11-13, 20-minute grace for free slots, time on the red line).
-- **Docs:** [Handoff](docs/HANDOFF.md), [Latest plan (complete)](docs/PLAN-19-hosting-release-preflight.md), [Review 2026-11-03](docs/reviews/2026-11-03-review.md), [Member guide](docs/USER-MANUAL.md), [All documents](docs/).
-
-- App: https://lvrooms.web.app
-- Lobby TV: https://lvrooms.web.app/tv.html
-- Admin: https://lvrooms.web.app/admin/
-- Demo with made-up data: add `?demo=1` to the app or TV address.
+- **Website:** [Reservations](https://lvrooms.web.app), [Lobby TV](https://lvrooms.web.app/tv.html), [Admin](https://lvrooms.web.app/admin/). Add `?demo=1` to the app or TV address for made-up data.
+- **Status:** Live. Latest release 2026-11-13 (20-minute grace for free slots, time on the red line); see the handoff.
+- **Docs:** [Handoff](docs/HANDOFF.md) (status, releases, open items), [Member guide](docs/USER-MANUAL.md).
+- **Repo:** https://github.com/lovelaceaml-hub/study-room-scheduler
 
 Schedule views refresh every 30 seconds while open. Booking and Admin changes
 refresh immediately. Admin pauses automatic refresh while the page is hidden,
@@ -21,8 +17,9 @@ minute.
 ## How it works
 
 - Members book any day of the week from today through the next three days, on a
-  30-minute grid from 10:00 AM to 11:00 PM, around service times. A time that has already
-  begun can't be reserved: at 11:10 the earliest start is 11:30. A reservation is confirmed
+  30-minute grid from 10:00 AM to 11:00 PM, around service times. A free slot can still be
+  reserved until 20 minutes after it begins (at 11:10 the 11:00 slot is open; at 11:20 the
+  earliest start is 11:30); a takeover never gets this grace. A reservation is confirmed
   right away.
 - Contact and New Member reservations have priority. When every unit is taken, a Contact
   reservation can take a unit held by New Member or Other reservations, and New Member can
@@ -42,9 +39,10 @@ minute.
 - Until a reservation ends, its device can cancel it or end it early; End early offers only
   times that have not passed.
 - Each browser signs in anonymously, so My reservations shows what was booked on that device.
-- The schedule and the lobby TV show a short public name ("Brother John Smith" becomes
-  "B John"; a last initial is added when two people with the same first name are booked
-  the same day) and the contact name, member name or purpose.
+- The schedule shows a short public name ("Brother John Smith" becomes "B John"; a last
+  initial is added when two people with the same first name are booked the same day) and
+  the contact name, member name or purpose. The lobby TV shows only the short name, or
+  "Reserved" for an Admin hold.
 - Admin (PIN-protected; it locks again after 20 minutes without a change) sees full names,
   adds reservations or holds on the same days members can book, cancels, ends early,
   restores, gives a reservation a new unit when a priority reservation took one, keeps
@@ -72,12 +70,15 @@ public/            the website (Firebase Hosting)
   index.html       member app
   app/             member app: main.js (schedule), booking.js and booking-steps.js (the booking
                    sheet and what each step shows), details.js, mine.js, handover.js (the move
-                   to lvz.app), parts.js (markup the sheets share), store.js (data)
+                   to lvz.app), sheet.js (the sheet itself), parts.js (markup the sheets share),
+                   text.js (labels and sentences), icons.js, announce.js (screen-reader messages),
+                   store.js (data), demo-backend.js (stands in for the server with ?demo=1)
   admin/           Admin page: admin.js, records.js (what it reads from each reservation),
                    session.js (PIN, lock and session timing)
   tv.html, tv/     lobby TV: tv.js, status.js (each room's "In use", "Free until" line)
-  shared/          code and styles all three pages use, including availability.js (the
-                   browser's copy of the booking rules)
+  shared/          code and styles the pages share: availability.js (the browser's copy of
+                   the booking rules), firebase.js (the connection), format.js, dom.js,
+                   labels.js, demo.js (the sample schedule)
   sw.js            offline support
 functions/         Cloud Functions
   index.js         the endpoints
@@ -89,7 +90,10 @@ functions/         Cloud Functions
 test/              browser/server agreement tests and browser tests
 firestore.rules    browsers cannot read or write the database directly
 firebase.json      Hosting; /api/lobby-schedule is the lobby TV's schedule (the
-                   publicLobbySchedule function), cached by the Hosting CDN for a minute
+                   publicLobbySchedule function), cached by the Hosting CDN for a minute.
+                   It sends short names only. The LV Zion church display also reads it
+                   (date, room, start, end and the room names) and drops each booking's
+                   name, so that TV shows room and time only. Keep its shape
 legacy/            the old address, which redirects here
 ```
 
@@ -100,7 +104,7 @@ Manager secret `STUDY_ROOM_ADMIN_PIN`.
 ## Tests
 
 ```sh
-npm install && npm install --prefix functions
+npm ci && npm ci --prefix functions
 npm_config_cache=/tmp/npm-cache npx playwright install chromium
 npm test               # rules, database actions, endpoints, and browser/server agreement
 npm run test:browser   # app, Admin and TV in a real browser with a fake backend
@@ -117,9 +121,10 @@ server tests on the Thursday before), so they pass on any day and at any hour.
 
 The fast tests (`npm test` and the release checker: rules, booking and database actions,
 endpoints) run by themselves in the **Tests** workflow on every pull request and every push
-to `main`, and before every release and preview. The slow suites (the browser tests and the
-Firestore rules on the emulator) run only with Anthony's approval for that exact run: Actions
-tab, **Tests**, Run workflow, tick `full_suite_approved`.
+to `main`. Every release and preview runs `npm test`; the site release also runs the release
+checker. The slow suites (the browser tests and the Firestore rules on the emulator) run only
+with Anthony's approval for that exact run: Actions tab, **Tests**, Run workflow, tick
+`full_suite_approved`.
 
 **Focused checks** also runs on pull requests that change more than documents: the
 deploy-guard self-test, the backend guard test and a syntax check of every JavaScript file.
@@ -134,21 +139,18 @@ deploy-guard self-test, the backend guard test and a syntax check of every JavaS
 ## Releasing
 
 All three workflows below have a `full_suite_approved` box, off by default. Tick it only when
-Anthony approved the full suites for that run; a request to release is not that approval. When
-ticked, the suites must pass before anything is published. When unticked, they are skipped, and
-the run's summary says "Full test suites: NOT RUN".
+Anthony approved the slow suite for that run; a request to release is not that approval. When
+ticked, the browser suite (site and preview) or emulator suite (backend) must pass before
+anything is published. When unticked, the run's summary says that suite was not run.
 
 What an unticked release gives up:
 
-- **Site release:** nothing checks the booking rules or tests the app, Admin and TV pages by
-  using them. Still checked: the deploy guard, the release checker, and a read-only look at the
-  one-day preview before publishing and at the live site after. A bad release can be rolled back
-  in the Firebase console.
-- **Backend release:** nothing checks the booking rules, double-booking protection, the database
-  actions or the endpoints, and a rules release gets no check that browsers stay locked out of the
-  database. Still checked: the deploy guard, and the deploy tool loading the code before it uploads. There is no preview
-  and no one-click undo, so a bad Function reaches members at once. This is the riskier one to
-  leave unticked.
+- **Site release:** the app, Admin and TV pages are not tested by using them in a browser.
+  The fast tests, deploy guard, release checker and read-only preview and live checks still run.
+  A bad release can be rolled back in the Firebase console.
+- **Backend release:** a rules release gets no emulator check that browsers stay locked out of
+  the database. The fast tests and deploy guard still run. There is no preview and no one-click
+  undo, so a bad Function reaches members at once.
 
 The **Firebase preview** workflow is manual-only. Run it when a visible UI
 change needs a user-facing review. Its preview lasts seven days and uses the

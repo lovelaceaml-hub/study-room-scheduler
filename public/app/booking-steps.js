@@ -99,9 +99,11 @@ export function createSteps(ctx) {
   };
 
   // Who the takeover affects and what happens to each, as the server will do it.
+  // Every kind of unit is passed, not just rows(): a reservation that also
+  // holds a unit of another kind keeps it and only loses this one.
   function effectLines() {
     const kind = inSentence(config().resources[ctx.draft.type].label);
-    const preview = day() ? takeoverEffect(config(), rows(), day(), ctx.draft.type, ctx.draft.start, ctx.draft.end, ctx.draft.purpose, ctx.draft.unit, undefined, ctx.draft.force) : null;
+    const preview = day() ? takeoverEffect(config(), state().bookings, day(), ctx.draft.type, ctx.draft.start, ctx.draft.end, ctx.draft.purpose, ctx.draft.unit, undefined, ctx.draft.force) : null;
     const affected = preview?.affected || [];
     const lines = affected.map(({ row, effect, toEnd }) => {
       const whose = row.mine ? 'Your reservation there' : `${row.name}’s reservation there`;
