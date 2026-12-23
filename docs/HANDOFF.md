@@ -30,6 +30,12 @@ opening days, Priority and Force override. Admin can add and restore reservation
 through the last day. Admin and members can still cancel and end reservations
 early. Existing records stay visible as before, including on the lobby TV.
 
+**January 1, 2027 switch, prepared December 22, 2026 (Pacific).** The code release below is done (Functions and
+Hosting at `c555796`). `lastDay: '2026-12-31'` waits in a pull request on hold until the go decision. To go,
+merge it and release Functions `ALL` before midnight Pacific at the end of Monday, December 28, because
+January 1 opens here at 00:00 on December 29. Set the two dates in lvz.app only after this cutoff is live.
+`SPECIAL_DAYS` is empty, so no later day opens sooner. `moved: true` is a separate change on January 1.
+
 ### Release the code first, once (nothing changes for members)
 
 1. Merge the pull request.
