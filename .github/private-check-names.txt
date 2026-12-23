@@ -1,0 +1,19 @@
+# Made-up first names and words that may follow a title (S. Leah, Brother Sam) in tests and guides.
+# Never add a real member's name. Read by the private details check in lvzion-official.
+Admin
+Ana
+Draft
+Empty
+Fic
+Fictional
+First
+Grace
+John
+Lee
+Mary
+Old
+Older
+Pat
+Ruth
+Sam
+Sample
