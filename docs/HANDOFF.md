@@ -5,12 +5,16 @@
 Live at https://lvrooms.web.app (Lobby TV: https://lvrooms.web.app/tv.html,
 Admin: https://lvrooms.web.app/admin/). No plan is active.
 
-Latest release, 2026-11-13: pull request #38 (`b49f9aa`). All 10 Functions,
-rules untouched, in
-[run 43482232299](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/43482232299),
+Members still book here. The move to lvz.app is built and waits: the January 1,
+2027 date was put off on December 23, 2026, and no new date is set. Pull request
+#46, which sets the last booking day, stays on hold until a date is chosen.
+
+Latest release, 2026-12-21 Pacific: `c555796` (#44 the handover settings, both
+off, and #45 the same cutoff for Admin). All 10 Functions in
+[run 50929416638](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/50929416638),
 then `hosting:app` in
-[run 43482741615](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/43482741615).
-A free slot can be reserved until 20 minutes after it begins (at 10:14 the
+[run 50931067470](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/50931067470).
+Since 2026-11-13 a free slot can be reserved until 20 minutes after it begins (at 10:14 the
 10:00 slot is open until 10:20): `startClosed` in `functions/lib/schedule.js`
 on the server, `earliestBookableStart` in `public/shared/availability.js` in
 the pages and demo. Takeovers and Force overrides never get the grace, so
@@ -33,16 +37,10 @@ opening days, Priority and Force override. Admin can add and restore reservation
 through the last day. Admin and members can still cancel and end reservations
 early. Existing records stay visible as before, including on the lobby TV.
 
-### Release the code first, once (nothing changes for members)
+### The code is released (December 21, 2026 Pacific)
 
-1. Merge the pull request.
-2. GitHub, Actions, **Firebase backend release (Functions and rules)**, Run
-   workflow on `main`: `functions` = `ALL`, `rules` unticked, `confirm` =
-   `RELEASE`.
-3. Then **Firebase release (production)**, Run workflow on `main`.
-
-Both are needed: the first makes the server able to refuse, the second gives the
-member page its banner and "We moved" page. Do this well before the switch.
+Both parts are live with both settings off: the server can refuse, and the member
+page has its banner and "We moved" page. Nothing changed for members.
 
 ### Turn a setting on or off
 
@@ -94,9 +92,9 @@ Revert the pull request on `main` and release Functions (`ALL`) as above, then r
 **Firebase release (production)**. For the site alone, Rollback in the Firebase
 console under Hosting, site `lvrooms`, also works while both settings are off.
 
-## Not yet released (cleanup of 2026-12-09)
+## Merged, not released (cleanup of 2026-12-09, merged 2026-12-24)
 
-Branch `claude/happy-brown-paez16`. Hosting and workflow files only: no
+Hosting and workflow files only: no
 `functions/` or `firestore.rules` change, so no backend release is needed and
 the weekly drift check is unaffected.
 
@@ -117,6 +115,7 @@ the weekly drift check is unaffected.
 
 | Date | Pull request | What | Run |
 | --- | --- | --- | --- |
+| 2026-12-21 | #44, #45 | Handover to lvz.app, both settings off (Functions, then Hosting) | [50929416638](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/50929416638), [50931067470](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/50931067470) |
 | 2026-11-13 | #38 | 20-minute grace, time on the red line (Functions, then Hosting) | [43482232299](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/43482232299), [43482741615](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/43482741615) |
 | 2026-11-13 | #36 | Still page, only the time slot box scrolls | [43479328758](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/43479328758) |
 | 2026-11-13 | #35 | Thinner top | [43463711439](https://github.com/lovelaceaml-hub/study-room-scheduler/actions/runs/43463711439) |
@@ -195,8 +194,6 @@ API is on, and the deploy account `gh-hosting-deploy@lvz-rooms` needed
 - **For Anthony to confirm:** the "Brother/Sister First Last" names in
   `functions/test` are not real members (replace them with obvious placeholders
   if any are), and the real Admin PIN is not one of the test PINs.
-- **Projects index:** check that it has this project's line (that repository
-  was not available to check).
 - `ops/cloud-shell/backend-deploy-wif.sh` sets up keyless sign-in for this repo
   and two other church apps; the shared identity pool lives in project
   `lv-zion-duties`, so changing that project breaks backend releases here.
