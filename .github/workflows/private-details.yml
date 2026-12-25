@@ -1,0 +1,9 @@
+name: Private details check
+# Looks for personal details and secrets in the lines a pull request adds. One shared check lives in lvzion-official:
+# https://github.com/lovelaceaml-hub/lvzion-official/blob/main/docs/PLATFORM.md#private-details-check
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  private-details:
+    uses: lovelaceaml-hub/lvzion-official/.github/workflows/private-details.yml@main

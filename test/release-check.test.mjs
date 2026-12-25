@@ -12,6 +12,18 @@ const { lobbyView } = require('../functions/lib/views.js');
 const { lobbyDates } = require('../functions/lib/schedule.js');
 const fresh = (now = new Date()) => structuredClone(lobbyView([], lobbyDates(now), now));
 
+// The preview workflow greps the served page for its title and heading; a
+// page change that forgets the workflow would fail the next preview.
+test('the preview workflow looks for the title and heading the member page has', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/firebase-preview.yml', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+  const titles = [...workflow.matchAll(/^\s+TITLE: "(.+)"$/gm)].map(match => match[1]);
+  const element = /^\s+ELEMENT: '(.+)'$/m.exec(workflow)?.[1];
+  assert.ok(titles.length >= 2 && element);
+  for (const title of titles) assert.ok(page.includes(`<title>${title}</title>`), title);
+  assert.ok(page.includes(element), element);
+});
+
 test('preview URL parser selects the expected Hosting site and release channel', () => {
   const output = JSON.stringify({ status: 'success', result: { url: 'https://lvrooms--release-check-123-abc.web.app' } });
   assert.equal(extractPreviewUrl(output, 'release-check-123'), 'https://lvrooms--release-check-123-abc.web.app');
