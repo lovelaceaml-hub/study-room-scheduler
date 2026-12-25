@@ -37,6 +37,14 @@ opening days, Priority and Force override. Admin can add and restore reservation
 through the last day. Admin and members can still cancel and end reservations
 early. Existing records stay visible as before, including on the lobby TV.
 
+**January 1, 2027 switch, prepared December 22, 2026 (Pacific), then put off.**
+PR #46 holds `lastDay: '2026-12-31'`; do not merge it until a switch date is
+chosen. If January 1 is chosen, release Functions `ALL` before midnight Pacific
+at the end of December 28, since January 1 opens here at 00:00 on December 29.
+`SPECIAL_DAYS` is empty, so no later day opens sooner. Set the two dates in
+lvz.app only after the cutoff is live; `moved: true` is a separate change on
+the switch day. If another date is chosen, update the cutoff and timing.
+
 ### The code is released (December 21, 2026 Pacific)
 
 Both parts are live with both settings off: the server can refuse, and the member

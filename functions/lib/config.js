@@ -53,7 +53,7 @@ const SPECIAL_DAYS = [];
 //            page only says "We moved" with the link.
 // Both settings leave the lobby TV, cancellation and ending early available.
 const HANDOVER = {
-  lastDay: '',
+  lastDay: '2026-12-31',
   moved: false,
   name: 'lvz.app',
   url: 'https://lvz.app/modules/study-rooms'
